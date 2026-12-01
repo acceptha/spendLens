@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     anthropic_monthly_budget_usd: float = 5.0
     anthropic_api_key: str = "sk-ant-test-placeholder"
     log_level: str = "INFO"
+    # 이메일 검증이 없으므로, 공개 가입을 닫고 싶을 때 SIGNUP_ENABLED=false.
+    signup_enabled: bool = True
 
     @property
     def llm_enabled(self) -> bool:

@@ -1,13 +1,13 @@
 {
   "name": "@spendlens/web",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview --port 4173",
-    "lint": "eslint . --ext ts,tsx",
+    "lint": "eslint .",
     "test": "vitest run"
   },
   "dependencies": {
@@ -30,6 +30,7 @@
     "@vitejs/plugin-react": "^4.3.0",
     "autoprefixer": "^10.4.0",
     "eslint": "^9.10.0",
+    "eslint-plugin-react-hooks": "^5",
     "jsdom": "^25.0.0",
     "postcss": "^8.4.0",
     "tailwindcss": "^3.4.0",

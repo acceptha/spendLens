@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderWithClient } from "../test/renderWithClient";
 import type { MonthlyReport } from "../lib/api";
 
-const { fetchReportMock } = vi.hoisted(() => ({ fetchReportMock: vi.fn() }));
-vi.mock("../lib/api", () => ({ fetchMonthlyReport: fetchReportMock, api: {} }));
+const { fetchReportMock, generateInsightMock } = vi.hoisted(() => ({
+  fetchReportMock: vi.fn(), generateInsightMock: vi.fn(),
+}));
+vi.mock("../lib/api", () => ({
+  fetchMonthlyReport: fetchReportMock, generateInsight: generateInsightMock, api: {},
+}));
 
 import { ReportPage } from "./report";
 
@@ -36,7 +40,10 @@ function setup(path = "/report") {
 }
 
 describe("ReportPage", () => {
-  beforeEach(() => fetchReportMock.mockReset());
+  beforeEach(() => {
+    fetchReportMock.mockReset();
+    generateInsightMock.mockReset();
+  });
 
   it("renders summary, scorecard, changes, top categories and insight", async () => {
     fetchReportMock.mockResolvedValue(full);
@@ -58,7 +65,19 @@ describe("ReportPage", () => {
     fetchReportMock.mockResolvedValue({ ...full, budget: null, insight: null });
     setup();
     expect(await screen.findByText(/예산을 정하면 결산에 성적표가 나와요/)).toBeInTheDocument();
-    expect(screen.getByText("인사이트를 만들지 못했어요")).toBeInTheDocument();
+    expect(screen.getByText("아직 이 달의 인사이트가 없어요.")).toBeInTheDocument();
+    // 결산을 여는 것만으로는 인사이트를 만들지 않는다
+    expect(generateInsightMock).not.toHaveBeenCalled();
+  });
+
+  it("generates the insight only when the user asks, then refetches the report", async () => {
+    fetchReportMock.mockResolvedValueOnce({ ...full, insight: null });
+    fetchReportMock.mockResolvedValue(full);
+    generateInsightMock.mockResolvedValue({ month: "2026-09", ...full.insight });
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "인사이트 생성" }));
+    await waitFor(() => expect(generateInsightMock).toHaveBeenCalledWith("2026-09", false));
+    expect(await screen.findByText("이번 달 지출 ₩1,282,530.")).toBeInTheDocument();
   });
 
   it("shows upload hint when there are no transactions", async () => {

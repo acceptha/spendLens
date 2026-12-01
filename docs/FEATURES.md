@@ -50,7 +50,7 @@
 
 ### 3.2 명세서 업로드 & 파싱
 - `.xlsx`·`.xls` 드래그앤드롭/클릭 업로드 (레거시 `.xls`는 서버에서 메모리상 `.xlsx`로 변환 후 같은 파서 사용 — `parsers/xls.py`, 같은 명세서를 두 형식으로 올려도 dedup). dedup 해시로 중복 거래 자동 스킵(업로드 N건/중복 M건 표시).
-- **지원 파서** (registry 패턴): 삼성카드, 우리카드, 하나은행(통장). 카드번호는 `****-1234` 마스킹, 취소건 표시.
+- **지원 파서** (registry 패턴): 삼성카드, 우리카드, 하나은행(통장). 카드번호는 `****-1234` 마스킹. 취소 행은 음수 금액 + `[취소]` 표시로 저장되고 모든 지출 집계에서 원거래와 상계된다(수입으로 세지 않음).
 - 파서는 `ParseError(code, **details)` 커스텀 예외 → 라우터에서 `HTTPException` 변환.
 
 ### 3.3 카테고리 자동 분류
@@ -89,7 +89,7 @@
 ### 3.9 월 결산 (W8)
 - `/report` — 닫힌 달 돌아보기. 기본 월은 이번 달(KST) 이전 중 거래가 있는 최근 달(명세서는 월이 지난 뒤 올라오므로).
 - 요약(지출·전월 대비·수입·순저축·저축률), 예산 성적표(N개 중 K개 지킴 + 초과 항목), 전월 대비 늘어난/줄어든 카테고리 각 3개, Top 5 카테고리(비중), 이달의 인사이트.
-- 인사이트는 결산을 열 때 없으면 자동 생성(캐시 재사용, 거래 변경 시 트리거로 무효화). 생성 실패해도 결산은 표시.
+- 인사이트는 저장된 것이 있으면 함께 표시하고, 없으면 "인사이트 생성" 버튼으로 만든다(결산 조회 GET은 읽기 전용 — 생성은 `POST /insights/generate`). 거래 변경 시 트리거로 무효화.
 - 수치는 대시보드·예산 서비스를 그대로 재사용(`app/reports/`가 조합).
 
 ### 3.7 게스트 데모
@@ -103,7 +103,7 @@
 
 | 메서드 | 경로 | 설명 | 인증 |
 |---|---|---|---|
-| GET | `/healthz` | 헬스체크 `{"status":"ok"}` | — |
+| GET | `/healthz` | 헬스체크 `{"status":"ok"}` — DB·Redis까지 확인, 실패 시 503 | — |
 | POST | `/auth/signup` | 회원가입 + 자동 로그인 | — |
 | POST | `/auth/login` | 로그인 | — |
 | POST | `/auth/refresh` | access token 재발급(refresh 쿠키) | 쿠키 |
@@ -124,7 +124,7 @@
 | GET | `/dashboard/top-merchants` | Top 가맹점(`limit`) | ✓ |
 | GET | `/budgets/status?month=YYYY-MM` | 월 예산 현황(예산·사용액·비율·월말 예상·상태) | ✓ |
 | PUT | `/budgets` | 예산 설정 `{category, amount}`(이번 달부터, null=해제, `_total`=총액) | ✓ |
-| GET | `/reports/monthly?month=YYYY-MM` | 월 결산(month 생략 시 기본 월). 요약·Top5·전월 대비 변화·예산 성적표·인사이트(없으면 자동 생성) | ✓ |
+| GET | `/reports/monthly?month=YYYY-MM` | 월 결산(month 생략 시 기본 월). 요약·Top5·전월 대비 변화·예산 성적표·저장된 인사이트(없으면 null) | ✓ |
 | GET | `/insights?month=YYYY-MM` | 캐시된 월간 인사이트(없으면 null) | ✓ |
 | POST | `/insights/generate` | 인사이트 생성/재생성(`?force`, body `{month}`) | ✓ |
 

@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # deploy-api.yml이 배포 전 게이트로 호출한다.
+  workflow_call:
 
 jobs:
   web:
@@ -17,6 +19,7 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --filter @spendlens/web lint
       - run: pnpm -r --filter @spendlens/web build
       - run: pnpm -r --filter @spendlens/web test
 
@@ -64,6 +67,8 @@ jobs:
       - run: uv run alembic upgrade head
         working-directory: apps/api
       - run: uv run ruff check
+        working-directory: apps/api
+      - run: uv run mypy app
         working-directory: apps/api
       - run: uv run pytest -v
         working-directory: apps/api

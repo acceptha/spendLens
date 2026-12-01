@@ -7,6 +7,7 @@ NON_SPENDING_CATEGORIES 제외. "이번 달/오늘"은 Asia/Seoul.
 import calendar
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -14,7 +15,7 @@ import asyncpg
 
 from app.categorization.essential import NON_SPENDING_CATEGORIES
 from app.categorization.rulebook import CATEGORIES
-from app.dashboard.service import validate_month
+from app.dashboard.service import SPEND_SQL, month_range, validate_month
 
 TOTAL = "_total"
 ALLOWED_CATEGORIES: tuple[str, ...] = (TOTAL,) + tuple(
@@ -79,16 +80,18 @@ async def _budgets_for_month(
 async def _spent_by_category(
     conn: asyncpg.Connection, user_id: UUID, month: str
 ) -> dict[str, Decimal]:
+    start, end = month_range(month)
+    # 고정 상수끼리만 결합(사용자 입력 없음) → S608 오탐.
     rows = await conn.fetch(
-        """
-        SELECT COALESCE(user_category_override, category) AS cat,
+        f"""
+        SELECT effective_category AS cat,
                COALESCE(SUM(amount), 0)::numeric AS spent
         FROM transactions
-        WHERE user_id = $1 AND to_char(txn_date, 'YYYY-MM') = $2 AND amount > 0
-          AND NOT (COALESCE(user_category_override, category) = ANY($3::text[]))
+        WHERE user_id = $1 AND txn_date >= $2 AND txn_date < $3
+          AND {SPEND_SQL.format(ns="$4")}
         GROUP BY 1
-        """,
-        user_id, month, list(NON_SPENDING_CATEGORIES),
+        """,  # noqa: S608
+        user_id, start, end, list(NON_SPENDING_CATEGORIES),
     )
     return {r["cat"]: r["spent"] for r in rows}
 
@@ -99,11 +102,13 @@ async def status(conn: asyncpg.Connection, user_id: UUID, month: str, today: dat
     spent_map = await _spent_by_category(conn, user_id, month)
     days_elapsed, days_in_month, is_current = month_days(month, today)
 
-    items = []
+    items: list[dict[str, Any]] = []
     for category, budget in budgets.items():
-        spent = (
+        # 취소 환불이 원거래와 다른 달에 떨어지면 합계가 음수일 수 있다 → 0으로 바닥 처리.
+        spent = max(
             sum(spent_map.values(), Decimal(0)) if category == TOTAL
-            else spent_map.get(category, Decimal(0))
+            else spent_map.get(category, Decimal(0)),
+            Decimal(0),
         )
         projected = project(spent, days_elapsed, days_in_month, is_current)
         items.append({

@@ -1,9 +1,14 @@
 """Dashboard aggregate queries — raw SQL on transactions.
 
-모든 집계는 amount > 0 (출금) 기준. 입금/소득은 W4 이후 분석.
-effective_category = COALESCE(user_category_override, category).
+금액 부호 규칙:
+- 지출(출금)은 양수, 수입(입금)은 음수.
+- 취소 행(is_canceled)은 음수로 저장되며 **지출을 차감**한다(수입 아님). 카드사 명세서는
+  취소를 "원거래 행(+) + 취소 행(−)" 한 쌍으로 내려주므로 둘을 더하면 0이 된다.
+
+effective_category는 transactions의 생성 컬럼(= COALESCE(user_category_override, category)).
 """
 import re
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
@@ -13,10 +18,33 @@ from app.categorization.essential import ESSENTIAL_CATEGORIES, NON_SPENDING_CATE
 
 _MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
+# 집계 조건의 단일 출처 — budgets도 이것을 쓴다. {ns}는 NON_SPENDING_CATEGORIES 파라미터 자리.
+# "지출"은 소비 기준: 이체/저축(비소비, 성격 불명)은 제외. 취소 행은 음수로 포함돼 상계된다.
+SPEND_SQL = "(amount > 0 OR is_canceled) AND NOT (effective_category = ANY({ns}::text[]))"
+# 건수는 실제 결제 행만 센다(취소 행 제외).
+PURCHASE_SQL = "amount > 0 AND NOT (effective_category = ANY({ns}::text[]))"
+INCOME_SQL = "amount < 0 AND NOT is_canceled AND effective_category <> 'transfer'"
+
 
 def validate_month(s: str) -> None:
+    month_start(s)
+
+
+def month_start(s: str) -> date:
+    """'2026-05' → date(2026, 5, 1). 형식·범위가 틀리면 ValueError."""
     if not _MONTH_RE.match(s):
         raise ValueError(f"invalid month format: {s!r}")
+    return date(int(s[:4]), int(s[5:7]), 1)
+
+
+def next_month_start(d: date) -> date:
+    return date(d.year + 1, 1, 1) if d.month == 12 else date(d.year, d.month + 1, 1)
+
+
+def month_range(s: str) -> tuple[date, date]:
+    """월 문자열 → [시작일, 다음 달 시작일). txn_date 인덱스를 타는 범위 조건용."""
+    start = month_start(s)
+    return start, next_month_start(start)
 
 
 def _prev_month(month: str) -> str:
@@ -28,44 +56,31 @@ def _prev_month(month: str) -> str:
 
 
 async def summary(conn: asyncpg.Connection, user_id: UUID, month: str) -> dict:
-    validate_month(month)
+    start, end = month_range(month)
     prev = _prev_month(month)
+    prev_start = month_start(prev)
 
-    # "지출"은 소비 기준 — 이체/저축(비소비, 성격 불명)은 제외한다(effective 카테고리).
-    non_spending = list(NON_SPENDING_CATEGORIES)
+    spend = SPEND_SQL.format(ns="$5")
+    purchase = PURCHASE_SQL.format(ns="$5")
+    # 고정 상수끼리만 결합(사용자 입력 없음) → S608 오탐.
     row = await conn.fetchrow(
-        """
-        SELECT COALESCE(SUM(amount), 0)::numeric AS total,
-               COUNT(*) AS cnt
+        f"""
+        SELECT COALESCE(SUM(amount) FILTER (WHERE txn_date >= $3 AND {spend}), 0)::numeric
+                 AS total,
+               COUNT(*) FILTER (WHERE txn_date >= $3 AND {purchase}) AS cnt,
+               COALESCE(SUM(amount) FILTER (WHERE txn_date < $3 AND {spend}), 0)::numeric
+                 AS prev_total,
+               COALESCE(SUM(-amount) FILTER (WHERE txn_date >= $3 AND {INCOME_SQL}), 0)::numeric
+                 AS income
         FROM transactions
-        WHERE user_id = $1 AND to_char(txn_date, 'YYYY-MM') = $2 AND amount > 0
-          AND NOT (COALESCE(user_category_override, category) = ANY($3::text[]))
-        """,
-        user_id, month, non_spending,
-    )
-    prev_row = await conn.fetchrow(
-        """
-        SELECT COALESCE(SUM(amount), 0)::numeric AS total
-        FROM transactions
-        WHERE user_id = $1 AND to_char(txn_date, 'YYYY-MM') = $2 AND amount > 0
-          AND NOT (COALESCE(user_category_override, category) = ANY($3::text[]))
-        """,
-        user_id, prev, non_spending,
-    )
-    income_row = await conn.fetchrow(
-        """
-        SELECT COALESCE(SUM(-amount), 0)::numeric AS income
-        FROM transactions
-        WHERE user_id = $1 AND to_char(txn_date, 'YYYY-MM') = $2
-          AND amount < 0
-          AND COALESCE(user_category_override, category) <> 'transfer'
-        """,
-        user_id, month,
+        WHERE user_id = $1 AND txn_date >= $2 AND txn_date < $4
+        """,  # noqa: S608
+        user_id, prev_start, start, end, list(NON_SPENDING_CATEGORIES),
     )
 
     cur_total = Decimal(row["total"])
-    prev_total = Decimal(prev_row["total"])
-    income_total = Decimal(income_row["income"])
+    prev_total = Decimal(row["prev_total"])
+    income_total = Decimal(row["income"])
     net_savings = income_total - cur_total
 
     diff_pct: float | None = None
@@ -90,45 +105,46 @@ async def summary(conn: asyncpg.Connection, user_id: UUID, month: str) -> dict:
 
 
 async def by_category(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
-    validate_month(month)
+    start, end = month_range(month)
+    # 취소가 원거래와 다른 달에 떨어지면 합계가 0 이하가 될 수 있다 → 차트에서는 숨긴다
+    # (월 총지출 summary에는 차감이 그대로 반영된다).
     rows = await conn.fetch(
-        """
-        SELECT COALESCE(user_category_override, category) AS category,
-               COALESCE(SUM(amount), 0)::numeric AS amount,
-               COUNT(*) AS count
+        f"""
+        SELECT effective_category AS category,
+               SUM(amount)::numeric AS amount,
+               COUNT(*) FILTER (WHERE amount > 0) AS count
         FROM transactions
-        WHERE user_id = $1 AND to_char(txn_date, 'YYYY-MM') = $2 AND amount > 0
-          AND NOT (COALESCE(user_category_override, category) = ANY($3::text[]))
-        GROUP BY COALESCE(user_category_override, category)
+        WHERE user_id = $1 AND txn_date >= $2 AND txn_date < $3
+          AND {SPEND_SQL.format(ns="$4")}
+        GROUP BY effective_category
+        HAVING SUM(amount) > 0
         ORDER BY amount DESC
-        """,
-        user_id, month, list(NON_SPENDING_CATEGORIES),
+        """,  # noqa: S608
+        user_id, start, end, list(NON_SPENDING_CATEGORIES),
     )
     return [{"category": r["category"], "amount": r["amount"], "count": r["count"]} for r in rows]
 
 
 async def by_essential(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
-    validate_month(month)
+    start, end = month_range(month)
     # 이체/저축(성격 불명·비소비)은 필수/비필수 지출 분석에서 제외(effective 카테고리 기준 —
     # 사용자가 이체를 실제 지출 카테고리로 재분류하면 자동으로 다시 포함됨).
     rows = await conn.fetch(
-        """
-        SELECT (CASE WHEN essential_override IS NOT NULL THEN essential_override
-                     ELSE (COALESCE(user_category_override, category) = ANY($3::text[]))
-                END) AS essential,
+        f"""
+        SELECT essential,
                COALESCE(SUM(amount), 0)::numeric AS amount,
-               COUNT(*) AS count
-        FROM transactions
-        WHERE user_id = $1 AND to_char(txn_date, 'YYYY-MM') = $2 AND amount > 0
-          AND NOT (COALESCE(user_category_override, category) = ANY($4::text[]))
-        GROUP BY (CASE WHEN essential_override IS NOT NULL THEN essential_override
-                       ELSE (COALESCE(user_category_override, category) = ANY($3::text[]))
-                  END)
-        ORDER BY (CASE WHEN essential_override IS NOT NULL THEN essential_override
-                       ELSE (COALESCE(user_category_override, category) = ANY($3::text[]))
-                  END) DESC
-        """,
-        user_id, month, list(ESSENTIAL_CATEGORIES), list(NON_SPENDING_CATEGORIES),
+               COUNT(*) FILTER (WHERE amount > 0) AS count
+        FROM (
+            SELECT amount,
+                   COALESCE(essential_override, effective_category = ANY($4::text[])) AS essential
+            FROM transactions
+            WHERE user_id = $1 AND txn_date >= $2 AND txn_date < $3
+              AND {SPEND_SQL.format(ns="$5")}
+        ) t
+        GROUP BY essential
+        ORDER BY essential DESC
+        """,  # noqa: S608
+        user_id, start, end, list(ESSENTIAL_CATEGORIES), list(NON_SPENDING_CATEGORIES),
     )
     return [{"essential": r["essential"], "amount": r["amount"], "count": r["count"]} for r in rows]
 
@@ -140,7 +156,7 @@ async def cashflow_by_month(conn: asyncpg.Connection, user_id: UUID, last_n: int
     # 명세서를 몇 달 늦게 올려도 추세가 비지 않는다.
     # 첫 거래 월 이전은 자르고, 사이의 빈 달은 0으로 채워 차트 축이 연속되게 한다.
     rows = await conn.fetch(
-        """
+        f"""
         WITH bounds AS (
             SELECT date_trunc('month', MIN(txn_date))::date AS lo,
                    date_trunc('month', MAX(txn_date))::date AS hi
@@ -152,14 +168,9 @@ async def cashflow_by_month(conn: asyncpg.Connection, user_id: UUID, last_n: int
             FROM bounds WHERE hi IS NOT NULL
         )
         SELECT to_char(months.m, 'YYYY-MM') AS month,
-               COALESCE(SUM(t.amount) FILTER (
-                   WHERE t.amount > 0
-                     AND NOT (COALESCE(t.user_category_override, t.category) = ANY($3::text[]))
-               ), 0)::numeric AS expense,
-               COALESCE(SUM(-t.amount) FILTER (
-                   WHERE t.amount < 0
-                     AND COALESCE(t.user_category_override, t.category) <> 'transfer'
-               ), 0)::numeric AS income
+               COALESCE(SUM(amount) FILTER (WHERE {SPEND_SQL.format(ns="$3")}), 0)::numeric
+                 AS expense,
+               COALESCE(SUM(-amount) FILTER (WHERE {INCOME_SQL}), 0)::numeric AS income
         FROM months
         LEFT JOIN transactions t
           ON t.user_id = $1
@@ -167,7 +178,7 @@ async def cashflow_by_month(conn: asyncpg.Connection, user_id: UUID, last_n: int
          AND t.txn_date < months.m + INTERVAL '1 month'
         GROUP BY months.m
         ORDER BY months.m ASC
-        """,
+        """,  # noqa: S608
         user_id, last_n, list(NON_SPENDING_CATEGORIES),
     )
     return [{"month": r["month"], "expense": r["expense"], "income": r["income"]} for r in rows]
@@ -176,22 +187,23 @@ async def cashflow_by_month(conn: asyncpg.Connection, user_id: UUID, last_n: int
 async def top_merchants(
     conn: asyncpg.Connection, user_id: UUID, month: str, limit: int,
 ) -> list[dict]:
-    validate_month(month)
+    start, end = month_range(month)
     if not (1 <= limit <= 20):
         raise ValueError(f"limit out of range: {limit}")
     rows = await conn.fetch(
-        """
+        f"""
         SELECT COALESCE(merchant_normalized, merchant_raw) AS merchant,
-               COALESCE(SUM(amount), 0)::numeric AS amount,
-               COUNT(*) AS count
+               SUM(amount)::numeric AS amount,
+               COUNT(*) FILTER (WHERE amount > 0) AS count
         FROM transactions
-        WHERE user_id = $1 AND to_char(txn_date, 'YYYY-MM') = $2 AND amount > 0
-          AND NOT (COALESCE(user_category_override, category) = ANY($4::text[]))
+        WHERE user_id = $1 AND txn_date >= $2 AND txn_date < $3
+          AND {SPEND_SQL.format(ns="$5")}
         GROUP BY COALESCE(merchant_normalized, merchant_raw)
+        HAVING SUM(amount) > 0
         ORDER BY amount DESC
-        LIMIT $3
-        """,
-        user_id, month, limit, list(NON_SPENDING_CATEGORIES),
+        LIMIT $4
+        """,  # noqa: S608
+        user_id, start, end, limit, list(NON_SPENDING_CATEGORIES),
     )
     # 응답 필드명은 merchant_raw 유지(프론트 무변경) — 값은 대표(정규화) 가맹점명.
     return [

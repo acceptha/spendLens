@@ -1,6 +1,6 @@
 [project]
 name = "spendlens-api"
-version = "0.0.0"
+version = "0.8.0"
 description = "spendLens FastAPI backend"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -13,13 +13,13 @@ dependencies = [
     "sqlalchemy>=2.0.30",
     "argon2-cffi>=23.1.0",
     "pyjwt>=2.9.0",
-    "pandas>=2.2.0",
     "openpyxl>=3.1.0",
     "python-multipart>=0.0.12",
     "email-validator>=2.0",
     "redis>=5.0",
     "anthropic>=0.40",
     "xlrd>=2.0.2",
+    "tzdata>=2026.6",
 ]
 
 [dependency-groups]
@@ -40,6 +40,15 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "N", "S"]
 ignore = ["S101"]  # allow assert in tests
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# 타입 스텁이 없는 라이브러리 — 우리 코드의 타입 검사는 그대로 한다.
+module = ["asyncpg", "asyncpg.*", "openpyxl", "openpyxl.*", "xlrd", "xlrd.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

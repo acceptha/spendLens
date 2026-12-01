@@ -210,7 +210,8 @@ def parse_workbook(file_bytes: bytes) -> ParseResult:
             transactions.append(TransactionIn(
                 txn_date=txn_date,
                 txn_time=None,  # 우리카드는 시간 정보 없음
-                amount=amount.copy_abs() if is_canceled else amount,
+                # 취소 행은 항상 음수 — 집계에서 원거래(+)와 상계된다.
+                amount=-amount.copy_abs() if is_canceled else amount,
                 merchant_raw=str(merchant_val).strip(),
                 approval_no=None,  # 우리카드 명세서에 승인번호 없음
                 card_last4=last4,

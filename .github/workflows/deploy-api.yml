@@ -11,7 +11,12 @@ on:
   workflow_dispatch:
 
 jobs:
+  # 테스트가 통과한 커밋만 배포한다 (ci.yml을 그대로 재사용).
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   build-and-deploy:
+    needs: ci
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -54,13 +59,41 @@ jobs:
           username: ec2-user
           key: ${{ secrets.LIGHTSAIL_SSH_KEY }}
           script: |
+            set -eu
             cd /opt/spendlens
             export GHCR_USER=${{ github.repository_owner }}
-            docker compose -f docker-compose.prod.yml pull api
-            docker compose -f docker-compose.prod.yml up -d
+            NEW_TAG=${{ github.sha }}
+            PREV_TAG=$(cat .api_tag 2>/dev/null || true)
+            COMPOSE="docker compose -f docker-compose.prod.yml"
+
+            export API_TAG=$NEW_TAG
+            $COMPOSE pull api
+            # 마이그레이션을 먼저 단독 실행 — 실패하면 여기서 멈추고 기존 api는 계속 서비스한다.
+            $COMPOSE run --rm migrate
+            $COMPOSE up -d
             # Caddyfile은 파일 bind mount라 scp로 교체되면 재시작해야 새 설정을 읽는다
-            docker compose -f docker-compose.prod.yml restart caddy
+            $COMPOSE restart caddy
+
+            # 헬스 게이트: api 컨테이너가 healthy(DB·Redis 포함)가 될 때까지 최대 90초.
+            status=starting
+            for _ in $(seq 1 30); do
+              status=$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q api)" 2>/dev/null || echo unknown)
+              [ "$status" = healthy ] && break
+              sleep 3
+            done
+            if [ "$status" != healthy ]; then
+              echo "::error::api is $status after deploy of $NEW_TAG"
+              $COMPOSE logs --tail 80 api || true
+              if [ -n "$PREV_TAG" ]; then
+                # 이미지 롤백. 스키마는 되돌리지 않는다 — 마이그레이션은 이전 코드와 호환되게 작성한다.
+                echo "rolling back to $PREV_TAG"
+                API_TAG=$PREV_TAG $COMPOSE up -d api
+              fi
+              exit 1
+            fi
+            echo "$NEW_TAG" > .api_tag
+
             docker image prune -f
             # 배포 로그에 서비스 상태와 최근 백업을 남긴다 (서버 SSH 없이 확인용)
-            docker compose -f docker-compose.prod.yml ps --format "{{.Service}} {{.Status}}"
-            docker compose -f docker-compose.prod.yml exec -T backup sh -c 'ls -lh /backups | tail -3' || true
+            $COMPOSE ps --format "{{.Service}} {{.Status}}"
+            $COMPOSE exec -T backup sh -c 'ls -lh /backups | tail -3' || true

@@ -1,11 +1,13 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { BudgetBar } from "../components/BudgetBar";
 import { Alert } from "../components/ui/Alert";
+import { Button } from "../components/ui/Button";
+import { ErrorText } from "../components/ui/ErrorText";
 import { Select } from "../components/ui/Select";
 import type { MonthlyReport, ReportCategoryChange } from "../lib/api";
 import { categoryLabel } from "../lib/categories";
 import { formatWon } from "../lib/format";
-import { useMonthlyReport } from "../lib/queries";
+import { useGenerateInsight, useMonthlyReport } from "../lib/queries";
 
 function monthTitle(month: string): string {
   return `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월 결산`;
@@ -66,6 +68,7 @@ export function ReportPage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("month") ?? undefined;
   const q = useMonthlyReport(requested);
+  const generate = useGenerateInsight();
   const r = q.data;
 
   if (q.isLoading) return <p className="p-8 text-label-alt text-sm">로딩…</p>;
@@ -149,7 +152,18 @@ export function ReportPage() {
             </ul>
           </div>
         ) : (
-          <p className="text-sm text-label-alt">인사이트를 만들지 못했어요</p>
+          // 결산 조회(GET)는 인사이트를 만들지 않는다 — 생성은 사용자가 누를 때만.
+          <div className="space-y-2">
+            <p className="text-sm text-label-alt">아직 이 달의 인사이트가 없어요.</p>
+            <Button
+              size="xs"
+              loading={generate.isPending}
+              onClick={() => generate.mutate({ month: r.month!, force: false })}
+            >
+              {generate.isPending ? "생성 중…" : "인사이트 생성"}
+            </Button>
+            {generate.isError && <ErrorText>인사이트를 만들지 못했어요. 잠시 후 다시 시도하세요.</ErrorText>}
+          </div>
         )}
       </Section>
     </div>

@@ -171,4 +171,31 @@ describe("AppPage", () => {
       expect(screen.queryByText(/같은 가맹점/)).toBeNull();
     });
   });
+
+  it("offers 더 보기 when a full page came back, and asks for the next page", async () => {
+    const row = (i: number) => ({
+      id: `t${i}`, txn_date: "2026-04-01", txn_time: null, amount: "1000",
+      merchant_raw: `가게${i}`, category: "etc", auto_category: "etc",
+      user_category_override: null, effective_category: "etc",
+    });
+    fetchTransactionsMock.mockResolvedValue(Array.from({ length: 200 }, (_, i) => row(i)));
+    renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
+
+    expect(await screen.findByText("200건 표시 중")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    await waitFor(() =>
+      expect(fetchTransactionsMock).toHaveBeenCalledWith(expect.objectContaining({ limit: 400 })),
+    );
+  });
+
+  it("hides 더 보기 when everything is already shown", async () => {
+    fetchTransactionsMock.mockResolvedValue([{
+      id: "t1", txn_date: "2026-04-01", txn_time: null, amount: "1000",
+      merchant_raw: "가게", category: "etc", auto_category: "etc",
+      user_category_override: null, effective_category: "etc",
+    }]);
+    renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
+    expect(await screen.findByText("1건 표시 중")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
+  });
 });

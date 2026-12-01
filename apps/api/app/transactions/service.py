@@ -1,5 +1,6 @@
 import hashlib
 import json
+from collections import Counter
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -19,14 +20,31 @@ def compute_dedup_hash(
     fallback_date: date,
     fallback_amount: Decimal,
     fallback_merchant: str,
+    is_canceled: bool = False,
+    occurrence: int = 1,
 ) -> str:
+    """업로드 중복 판정 키.
+
+    - 승인번호가 있으면 승인번호가 거래의 고유 ID. 단 취소 행은 원거래와 **같은 승인번호**로
+      내려오므로(삼성카드) `cancel` 표식을 붙여 원거래와 충돌하지 않게 한다.
+    - 승인번호가 없으면(우리카드·하나은행) 날짜+금액+가맹점. 같은 날 같은 가게에서 같은
+      금액을 여러 번 쓴 정상 거래가 하나로 합쳐지지 않도록, 같은 파일 안의 n번째(n≥2)
+      동일 행에는 `#n`을 붙인다. 첫 번째 행의 키는 예전과 같아 기존 데이터와 호환된다.
+    """
     if approval_no:
         payload = f"{user_id}|{source_type}|approval:{approval_no}"
+        if is_canceled:
+            # normalize: 25000 / 25000.0 / 25000.00 이 같은 문자열이 되게.
+            payload += f"|cancel:{abs(fallback_amount).normalize()}"
     else:
+        # 취소 행은 예전에 절댓값으로 저장·해시했다 → 같은 키가 나오도록 절댓값 유지.
+        amount = abs(fallback_amount) if is_canceled else fallback_amount
         payload = (
             f"{user_id}|{source_type}|fb:"
-            f"{fallback_date.isoformat()}|{fallback_amount}|{fallback_merchant}"
+            f"{fallback_date.isoformat()}|{amount}|{fallback_merchant}"
         )
+        if occurrence > 1:
+            payload += f"|#{occurrence}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -37,15 +55,30 @@ async def insert_transactions(
     source_type: str,
     txns: list[TransactionIn],
 ) -> tuple[int, int]:
-    """Insert with ON CONFLICT DO NOTHING. Returns (inserted, skipped)."""
+    """Insert with ON CONFLICT DO NOTHING. Returns (inserted, skipped).
+
+    호출자가 트랜잭션으로 감싼다 — 중간 실패 시 반쪽 업로드가 남지 않게.
+    """
     inserted = 0
     skipped = 0
+    seen: Counter[str] = Counter()  # 승인번호 없는 행의 파일 내 등장 횟수
     for t in txns:
+        occurrence = 1
+        if not t.approval_no:
+            base = compute_dedup_hash(
+                user_id, source_type, None,
+                fallback_date=t.txn_date, fallback_amount=t.amount,
+                fallback_merchant=t.merchant_raw, is_canceled=t.is_canceled,
+            )
+            seen[base] += 1
+            occurrence = seen[base]
         dedup = compute_dedup_hash(
             user_id, source_type, t.approval_no,
             fallback_date=t.txn_date,
             fallback_amount=t.amount,
             fallback_merchant=t.merchant_raw,
+            is_canceled=t.is_canceled,
+            occurrence=occurrence,
         )
         result = await conn.fetchrow(
             """
@@ -151,7 +184,7 @@ async def same_merchant_pending(
                 WHERE o.user_id = $1 AND o.id <> t.id
                   AND o.merchant_normalized = t.merchant_normalized
                   AND o.user_category_override IS NULL
-                  AND o.category <> COALESCE(t.user_category_override, t.category)) AS pending
+                  AND o.category <> t.effective_category) AS pending
         FROM transactions t
         WHERE t.id = $2 AND t.user_id = $1
         """,
@@ -178,8 +211,7 @@ async def apply_category_to_merchant(
     rows = await conn.fetch(
         """
         WITH t AS (
-            SELECT merchant_normalized AS m,
-                   COALESCE(user_category_override, category) AS c
+            SELECT merchant_normalized AS m, effective_category AS c
             FROM transactions WHERE id = $2 AND user_id = $1
         )
         UPDATE transactions o SET user_category_override = t.c
