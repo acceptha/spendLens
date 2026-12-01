@@ -48,10 +48,22 @@ export $(grep -v '^#' .env | xargs)
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-`api` 컨테이너의 entrypoint는 `alembic upgrade head && uvicorn ...`라서 첫 부팅 시 자동으로 schema 적용. `postgres` 컨테이너의 named volume `postgres_data`로 데이터 영구화.
+스키마는 `migrate` 서비스(`alembic upgrade head`)가 `api` 기동 전에 한 번 적용한다 — `up -d`만 해도 `api`가 `migrate` 성공을 기다린다. `api` 컨테이너 자체는 마이그레이션을 돌리지 않는다(실패 시 재시작 루프 방지). `postgres` 컨테이너의 named volume `postgres_data`로 데이터 영구화.
 
 ### Ongoing deploy
-- main push → GitHub Actions: build, push GHCR, ssh `docker compose pull && up -d`
+- main push → GitHub Actions(`deploy-api.yml`): **CI 통과 후** build → GHCR push(`latest` + 커밋 SHA) → ssh 배포.
+- 배포 순서: `pull api` → `run --rm migrate`(실패하면 중단, 기존 api는 계속 서비스) → `up -d` → 헬스 게이트.
+- **헬스 게이트**: `api` 컨테이너 healthcheck(`/healthz` — DB·Redis까지 확인)가 90초 안에 healthy가 아니면 직전 SHA 이미지로 되돌리고 워크플로가 실패한다. 직전 SHA는 `/opt/spendlens/.api_tag`에 기록된다.
+- **수동 롤백**: `cd /opt/spendlens && export GHCR_USER=<owner> API_TAG=<이전 커밋 SHA> && docker compose -f docker-compose.prod.yml up -d api`
+  - 스키마는 되돌리지 않는다. 마이그레이션은 직전 버전 코드가 그대로 돌 수 있게(컬럼 추가 위주로) 작성한다.
+
+### 운영 데이터 정리 (계정 삭제)
+마이그레이션에 넣지 않는다 — 스키마 이력에 영구히 남는다. 전용 스크립트를 쓴다(기본은 확인만, `--yes`가 있어야 삭제):
+```bash
+cd /opt/spendlens
+docker compose -f docker-compose.prod.yml exec api python -m app.ops.delete_user someone@example.com
+docker compose -f docker-compose.prod.yml exec api python -m app.ops.delete_user someone@example.com --yes
+```
 
 ### Backup
 - **자동 백업**: `backup` 서비스가 기동 시 1회 + 이후 24시간마다 `pg_dump | gzip` → named volume `postgres_backups`(`/backups/spendlens-<UTC시각>.sql.gz`), 14일 지난 파일 자동 삭제. 배포 로그(Deploy API → SSH deploy 단계)에 최근 백업 3개가 찍힌다.
@@ -65,7 +77,16 @@ docker compose -f docker-compose.prod.yml up -d
   docker compose -f docker-compose.prod.yml exec -T backup sh -c 'gunzip -c /backups/<파일>.sql.gz'     | docker compose -f docker-compose.prod.yml exec -T postgres psql -U postgres -d spendlens
   docker compose -f docker-compose.prod.yml start api
   ```
-- 같은 디스크에 있으므로 인스턴스 장애 대비로 Lightsail 스냅샷(월 1회)도 권장.
+- **오프사이트 백업**: 위 볼륨은 DB와 같은 인스턴스에 있어 인스턴스를 잃으면 함께 잃는다. `/opt/spendlens/.env`에 아래를 넣으면 `backup` 서비스가 매일 덤프를 버킷에도 올린다(로그에 `offsite ok: ...`). 비워 두면 `offsite backup not configured` 경고만 남는다.
+  ```
+  BACKUP_S3_URI=s3://<버킷>/spendlens
+  AWS_ACCESS_KEY_ID=...
+  AWS_SECRET_ACCESS_KEY=...
+  AWS_DEFAULT_REGION=ap-northeast-2
+  ```
+  키는 그 버킷에 `s3:PutObject`만 가능한 전용 IAM 사용자로 만든다. 보관 기간은 버킷 수명 주기 규칙으로 건다.
+- **복구 리허설**: 백업은 복구해 본 적이 있어야 백업이다. 분기에 한 번 최신 덤프를 로컬 Postgres에 부어 행 수를 확인한다:
+  `gunzip -c <파일>.sql.gz | psql -U postgres -d spendlens_restore_check`
 
 ### Troubleshooting
 - API 로그: `docker compose -f /opt/spendlens/docker-compose.prod.yml logs -f api`
