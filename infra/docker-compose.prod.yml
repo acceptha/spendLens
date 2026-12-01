@@ -31,8 +31,23 @@ services:
     networks:
       - spendlens
 
+  # 스키마 마이그레이션 — api 기동 전에 한 번 실행하고 끝난다.
+  # 실패하면 api는 새 이미지로 교체되지 않는다(배포 스크립트가 먼저 단독 실행해 확인).
+  migrate:
+    image: ghcr.io/${GHCR_USER}/spendlens-api:${API_TAG:-latest}
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    env_file:
+      - /opt/spendlens/.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - spendlens
+
   api:
-    image: ghcr.io/${GHCR_USER}/spendlens-api:latest
+    # API_TAG = 배포한 커밋 SHA (deploy-api.yml이 지정). 롤백은 이전 SHA로 다시 up.
+    image: ghcr.io/${GHCR_USER}/spendlens-api:${API_TAG:-latest}
     restart: unless-stopped
     env_file:
       - /opt/spendlens/.env
@@ -43,10 +58,25 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # /healthz는 DB·Redis까지 확인한다. 배포 스크립트가 이 상태를 보고 롤백을 결정한다.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
       - spendlens
 
   # 매일 pg_dump → backups 볼륨에 gzip 저장, 14일 보관. 복구 절차는 infra/README.md "Backup".
+  # BACKUP_S3_URI(.env)가 있으면 같은 파일을 서버 밖(S3 호환 버킷)에도 올린다 —
+  # 이 볼륨은 DB와 같은 인스턴스에 있어, 인스턴스를 잃으면 백업도 함께 잃기 때문.
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -67,6 +97,16 @@ services:
           f="/backups/spendlens-$$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
           if pg_dump --no-owner | gzip > "$$f.tmp"; then
             mv "$$f.tmp" "$$f" && echo "backup ok: $$f ($$(du -h "$$f" | cut -f1))"
+            if [ -n "$${BACKUP_S3_URI:-}" ]; then
+              command -v aws >/dev/null 2>&1 || apk add --no-cache aws-cli >/dev/null
+              if aws s3 cp --only-show-errors "$$f" "$${BACKUP_S3_URI%/}/"; then
+                echo "offsite ok: $${BACKUP_S3_URI%/}/$$(basename "$$f")"
+              else
+                echo "offsite FAILED" >&2
+              fi
+            else
+              echo "offsite backup not configured (BACKUP_S3_URI unset)" >&2
+            fi
           else
             rm -f "$$f.tmp"; echo "backup FAILED" >&2
           fi
