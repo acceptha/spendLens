@@ -154,10 +154,16 @@ def parse_row(row: dict[str, Any]) -> "TransactionIn":
     _cancel_raw = str(row.get("취소여부") or "").strip().upper()
     is_canceled = _cancel_raw not in ("", "-", "N")
 
+    amount = _to_decimal(row.get("승인금액(원)"))
+    if is_canceled:
+        # 실 명세서의 취소 행은 원거래와 같은 승인번호의 음수 행. 부호를 항상 음수로 맞춰
+        # 집계에서 원거래(+)와 상계되게 한다.
+        amount = -amount.copy_abs()
+
     return TransactionIn(
         txn_date=_to_date(row.get("승인일자")),
         txn_time=_to_time(row.get("승인시각")),
-        amount=_to_decimal(row.get("승인금액(원)")),
+        amount=amount,
         merchant_raw=merchant,
         approval_no=approval_no,
         card_last4=last4 or None,

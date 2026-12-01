@@ -40,8 +40,8 @@ def test_parse_marks_cancellation_correctly():
     result = parse_workbook(FIXTURE.read_bytes())
     canceled = [t for t in result.transactions if t.is_canceled]
     assert len(canceled) >= 1
-    # amount는 절대값으로 저장됨
-    assert all(t.amount >= 0 for t in canceled)
+    # 취소 행은 음수로 저장돼 집계에서 원거래와 상계된다
+    assert all(t.amount < 0 for t in canceled)
 
 
 def test_parse_installment_months():
