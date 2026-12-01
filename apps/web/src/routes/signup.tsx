@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../stores/auth";
+import { Button } from "../components/ui/Button";
+import { ErrorText } from "../components/ui/ErrorText";
+import { TextField } from "../components/ui/TextField";
 
 const ERROR_MESSAGES: Record<string, string> = {
   WEAK_PASSWORD: "비밀번호는 8자 이상, 영문과 숫자를 모두 포함해야 합니다.",
@@ -39,18 +42,17 @@ export function SignupPage() {
     <div className="min-h-screen flex items-center justify-center p-8">
       <form onSubmit={submit} className="w-full max-w-sm space-y-3">
         <h2 className="text-2xl mb-2">회원가입</h2>
-        <input className="w-full p-2 bg-zinc-900 border border-zinc-700 rounded"
+        <TextField size="lg" className="w-full"
                type="email" placeholder="이메일" value={email}
                onChange={(e) => setEmail(e.target.value)} required />
-        <input className="w-full p-2 bg-zinc-900 border border-zinc-700 rounded"
+        <TextField size="lg" className="w-full"
                type="password" placeholder="비번 (8자 이상, 영문+숫자)" value={pwd}
                onChange={(e) => setPwd(e.target.value)} required minLength={8} />
-        {err && <p className="text-red-400 text-sm">{err}</p>}
-        <button className="w-full p-2 bg-blue-600 rounded disabled:opacity-50"
-                disabled={submitting}>
+        {err && <ErrorText>{err}</ErrorText>}
+        <Button size="lg" className="w-full" loading={submitting}>
           {submitting ? "처리 중…" : "가입"}
-        </button>
-        <p className="text-sm text-zinc-400 mt-2">
+        </Button>
+        <p className="text-sm text-label-alt mt-2">
           이미 계정이 있으신가요?{" "}
           <Link to="/login" className="underline">로그인</Link>
         </p>

@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BudgetBar } from "../components/BudgetBar";
+import { Alert } from "../components/ui/Alert";
+import { Button } from "../components/ui/Button";
+import { ErrorText } from "../components/ui/ErrorText";
+import { Select } from "../components/ui/Select";
+import { TextField } from "../components/ui/TextField";
 import { BUDGETABLE_CATEGORIES, TOTAL_KEY, budgetLabel } from "../lib/categories";
 import { currentMonthKST } from "../lib/month";
 import { useBudgetStatus, useMonths, useSaveBudget } from "../lib/queries";
@@ -23,21 +28,17 @@ function AmountForm({ label, initial, onSubmit, onCancel, pending }: {
         onSubmit(n === null || Number.isNaN(n) || n <= 0 ? null : n);
       }}
     >
-      <input
+      <TextField
         aria-label={label}
         inputMode="numeric"
         placeholder="금액(원)"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="w-36 bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-sm"
+        className="w-36"
       />
-      <button disabled={pending} className="text-sm px-3 py-1 rounded bg-blue-600 disabled:opacity-50">
-        저장
-      </button>
+      <Button disabled={pending}>저장</Button>
       {onCancel && (
-        <button type="button" onClick={onCancel} className="text-sm text-zinc-400 hover:text-white">
-          취소
-        </button>
+        <Button variant="text" type="button" onClick={onCancel}>취소</Button>
       )}
     </form>
   );
@@ -74,43 +75,40 @@ export function BudgetPage() {
     <div className="max-w-3xl mx-auto p-4 sm:p-8 space-y-4">
       <div className="flex items-center gap-3">
         <h2 className="text-2xl">예산</h2>
-        <select
+        <Select
           value={month}
           onChange={(e) => setParams({ month: e.target.value })}
-          className="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-sm"
           aria-label="월 선택"
         >
           {monthOptions.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
+        </Select>
       </div>
 
       {!editable && (
-        <p className="text-sm text-zinc-400">지난 달 기록입니다. 예산 변경은 이번 달부터 적용됩니다.</p>
+        <p className="text-sm text-label-alt">지난 달 기록입니다. 예산 변경은 이번 달부터 적용됩니다.</p>
       )}
       {statusQ.isError && (
-        <div role="alert" className="bg-red-900/30 border border-red-700 text-red-200 text-sm rounded p-3">
-          예산을 불러오는 중 오류가 발생했습니다.
-        </div>
+        <Alert>예산을 불러오는 중 오류가 발생했습니다.</Alert>
       )}
       {save.isError && (
-        <p role="alert" className="text-sm text-red-400">저장에 실패했습니다. 잠시 후 다시 시도해주세요.</p>
+        <ErrorText>저장에 실패했습니다. 잠시 후 다시 시도해주세요.</ErrorText>
       )}
 
       {statusQ.isLoading ? (
-        <p className="text-zinc-400 text-sm">로딩…</p>
+        <p className="text-label-alt text-sm">로딩…</p>
       ) : items.length === 0 && editable ? (
-        <div className="border border-zinc-800 rounded p-4 space-y-3">
-          <p className="text-zinc-300">한 달 총 지출 한도부터 정해보세요.</p>
-          <p className="text-xs text-zinc-500">처음 정한 예산은 이미 올린 이전 달 기록에도 적용돼요.</p>
+        <div className="border border-line rounded p-4 space-y-3">
+          <p className="text-label-neutral">한 달 총 지출 한도부터 정해보세요.</p>
+          <p className="text-xs text-label-alt">처음 정한 예산은 이미 올린 이전 달 기록에도 적용돼요.</p>
           <AmountForm label="총 지출 예산" pending={save.isPending}
                       onSubmit={(a) => submit(TOTAL_KEY, a)} />
         </div>
       ) : items.length === 0 ? (
-        <p className="text-zinc-400 text-sm">이 달에는 설정된 예산이 없습니다.</p>
+        <p className="text-label-alt text-sm">이 달에는 설정된 예산이 없습니다.</p>
       ) : (
         <ul className="space-y-3">
           {items.map((item) => (
-            <li key={item.category} className="border border-zinc-800 rounded p-4 space-y-2">
+            <li key={item.category} className="border border-line rounded p-4 space-y-2">
               <BudgetBar item={item} />
               {editable && (editing === item.category ? (
                 <AmountForm
@@ -121,13 +119,14 @@ export function BudgetPage() {
                   onCancel={() => setEditing(null)}
                 />
               ) : (
-                <button
+                <Button
+                  variant="text"
+                  size="xs"
                   onClick={() => setEditing(item.category)}
-                  className="text-xs text-zinc-400 hover:text-white"
                   aria-label={`편집: ${budgetLabel(item.category)}`}
                 >
                   편집
-                </button>
+                </Button>
               ))}
             </li>
           ))}
@@ -136,7 +135,7 @@ export function BudgetPage() {
 
       {editable && items.length > 0 && unused.length > 0 && (
         <form
-          className="flex flex-wrap items-center gap-2 border border-dashed border-zinc-700 rounded p-3"
+          className="flex flex-wrap items-center gap-2 border border-dashed border-line-strong rounded p-3"
           onSubmit={(e) => {
             e.preventDefault();
             const n = Number(addAmount.replace(/[^0-9]/g, ""));
@@ -146,27 +145,24 @@ export function BudgetPage() {
             });
           }}
         >
-          <span className="text-sm text-zinc-400">+ 예산 추가</span>
-          <select
+          <span className="text-sm text-label-alt">+ 예산 추가</span>
+          <Select
             aria-label="예산 추가 카테고리"
             value={addCategory}
             onChange={(e) => setAddCategory(e.target.value)}
-            className="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-sm"
           >
             <option value="">카테고리 선택</option>
             {unused.map((c) => <option key={c} value={c}>{budgetLabel(c)}</option>)}
-          </select>
-          <input
+          </Select>
+          <TextField
             aria-label="예산 추가 금액"
             inputMode="numeric"
             placeholder="금액(원)"
             value={addAmount}
             onChange={(e) => setAddAmount(e.target.value)}
-            className="w-36 bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-sm"
+            className="w-36"
           />
-          <button disabled={save.isPending} className="text-sm px-3 py-1 rounded bg-blue-600 disabled:opacity-50">
-            추가
-          </button>
+          <Button disabled={save.isPending}>추가</Button>
         </form>
       )}
     </div>

@@ -1,0 +1,9 @@
+export type FieldSize = "sm" | "lg";
+
+const BASE = "bg-surface-raised border border-line-strong rounded";
+
+/** TextField·Select가 공유하는 입력 컨트롤 모양. sm = 필터·인라인 폼, lg = 로그인 등 단독 폼. */
+export const FIELD: Record<FieldSize, string> = {
+  sm: `${BASE} px-2 py-1 text-sm`,
+  lg: `${BASE} p-2`,
+};

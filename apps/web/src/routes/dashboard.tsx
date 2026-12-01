@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, DonutChart, Title } from "@tremor/react";
 import { InsightCard } from "../components/InsightCard";
+import { Alert } from "../components/ui/Alert";
+import { Select } from "../components/ui/Select";
 import { BudgetSummaryCard } from "../components/BudgetSummaryCard";
 import { MetricStrip } from "../components/MetricStrip";
 import { CashflowChart } from "../components/CashflowChart";
@@ -28,7 +30,7 @@ export function DashboardPage() {
 
   if (!monthsQuery.isLoading && months.length === 0) {
     return (
-      <div className="p-8 text-zinc-400">
+      <div className="p-8 text-label-alt">
         아직 거래가 없습니다. /app에서 명세서를 업로드하세요.
       </div>
     );
@@ -51,24 +53,21 @@ export function DashboardPage() {
   return (
     <div className="p-4 sm:p-6 space-y-4">
       {isError && (
-        <div role="alert" className="bg-red-900/30 border border-red-700 text-red-200 text-sm rounded p-3">
-          대시보드 데이터를 불러오는 중 오류가 발생했습니다.
-        </div>
+        <Alert>대시보드 데이터를 불러오는 중 오류가 발생했습니다.</Alert>
       )}
       <div className="flex items-center gap-3">
-        <select value={month ?? ""} onChange={(e) => setSelectedMonth(e.target.value)}
-          className="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-sm" aria-label="월 선택">
+        <Select value={month ?? ""} onChange={(e) => setSelectedMonth(e.target.value)} aria-label="월 선택">
           {months.map((m) => (<option key={m} value={m}>{m}</option>))}
-        </select>
+        </Select>
         {month && (
-          <Link to={`/report?month=${month}`} className="text-sm text-zinc-400 hover:text-white">
+          <Link to={`/report?month=${month}`} className="text-sm text-label-alt hover:text-label-strong">
             이 달 결산 보기 →
           </Link>
         )}
       </div>
 
       {isLoading ? (
-        <p className="text-zinc-400 text-sm">로딩…</p>
+        <p className="text-label-alt text-sm">로딩…</p>
       ) : (
         <div className="space-y-4">
           {month && <InsightCard month={month} />}
@@ -78,7 +77,7 @@ export function DashboardPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card>
               <Title>카테고리별 지출</Title>
-              <p className="text-xs text-zinc-500 mt-1">카테고리를 클릭하면 해당 거래로 이동합니다.</p>
+              <p className="text-xs text-label-alt mt-1">카테고리를 클릭하면 해당 거래로 이동합니다.</p>
               <DonutChart
                 data={byCategory.map((c) => ({ name: categoryLabel(c.category), value: Number(c.amount) }))}
                 category="value" index="name"
@@ -93,9 +92,9 @@ export function DashboardPage() {
           </div>
           <Card>
             <Title>Top 5 가맹점</Title>
-            <ul className="text-sm text-zinc-300 space-y-1 mt-2">
+            <ul className="text-sm text-label-neutral space-y-1 mt-2">
               {topMerchants.length === 0 ? (
-                <li className="text-zinc-500">데이터 없음</li>
+                <li className="text-label-alt">데이터 없음</li>
               ) : (
                 topMerchants.map((t, i) => (
                   <li key={t.merchant_raw} className="flex justify-between">

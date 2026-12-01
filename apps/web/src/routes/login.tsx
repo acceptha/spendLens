@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../stores/auth";
+import { Button } from "../components/ui/Button";
+import { ErrorText } from "../components/ui/ErrorText";
+import { TextField } from "../components/ui/TextField";
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
@@ -33,13 +36,13 @@ export function LoginPage() {
     <div className="min-h-screen flex items-center justify-center p-8">
       <form onSubmit={submit} className="w-full max-w-sm space-y-3">
         <h2 className="text-2xl mb-2">로그인</h2>
-        <input className="w-full p-2 bg-zinc-900 border border-zinc-700 rounded"
+        <TextField size="lg" className="w-full"
                placeholder="이메일" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className="w-full p-2 bg-zinc-900 border border-zinc-700 rounded" type="password"
+        <TextField size="lg" className="w-full" type="password"
                placeholder="비번" value={pwd} onChange={(e) => setPwd(e.target.value)} />
-        {err && <p className="text-red-400 text-sm">{err}</p>}
-        <button className="w-full p-2 bg-blue-600 rounded">로그인</button>
-        <p className="text-sm text-zinc-400 mt-2">
+        {err && <ErrorText>{err}</ErrorText>}
+        <Button size="lg" className="w-full">로그인</Button>
+        <p className="text-sm text-label-alt mt-2">
           계정이 없으신가요?{" "}
           <Link to="/signup" className="underline">회원가입</Link>
         </p>

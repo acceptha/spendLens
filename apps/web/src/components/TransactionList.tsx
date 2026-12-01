@@ -17,18 +17,18 @@ export function TransactionList({ items, onCategoryChange, onEssentialChange, on
   return (
     <ul className="space-y-2" data-testid="txn-list">
       {items.map((t) => (
-        <li key={t.id} className="border border-zinc-800 rounded p-3">
+        <li key={t.id} className="border border-line rounded p-3">
           <div className="flex justify-between items-start gap-3">
             <span className="min-w-0 break-words">
               {t.txn_date} · {t.merchant_raw}
-              {t.is_canceled && <span className="ml-2 text-red-400 text-xs">[취소]</span>}
+              {t.is_canceled && <span className="ml-2 text-negative text-xs">[취소]</span>}
               {t.source_type === "manual" && (
-                <span className="ml-2 text-xs px-1.5 rounded bg-zinc-800 text-zinc-300">직접 입력</span>
+                <span className="ml-2 text-xs px-1.5 rounded bg-surface-hover text-label-neutral">직접 입력</span>
               )}
             </span>
             <span className="font-mono whitespace-nowrap shrink-0">{Number(t.amount).toLocaleString()}원</span>
           </div>
-          <div className="text-xs text-zinc-500 mt-1 flex items-center gap-2">
+          <div className="text-xs text-label-alt mt-1 flex items-center gap-2">
             {onCategoryChange ? (
               <CategoryChip
                 effective={t.effective_category}
@@ -51,7 +51,7 @@ export function TransactionList({ items, onCategoryChange, onEssentialChange, on
                 onClick={() => {
                   if (window.confirm(`${t.txn_date} · ${t.merchant_raw} 거래를 삭제할까요?`)) onDelete(t.id);
                 }}
-                className="ml-auto text-zinc-500 hover:text-red-400"
+                className="ml-auto text-label-alt hover:text-negative"
                 aria-label={`삭제: ${t.merchant_raw}`}
               >
                 삭제

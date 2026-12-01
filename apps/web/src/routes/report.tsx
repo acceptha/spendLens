@@ -1,5 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { BudgetBar } from "../components/BudgetBar";
+import { Alert } from "../components/ui/Alert";
+import { Select } from "../components/ui/Select";
 import type { MonthlyReport, ReportCategoryChange } from "../lib/api";
 import { categoryLabel } from "../lib/categories";
 import { formatWon } from "../lib/format";
@@ -16,15 +18,15 @@ function signedWon(diff: string): string {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border border-zinc-800 rounded-lg p-4 space-y-3">
-      <h3 className="text-sm text-zinc-400">{title}</h3>
+    <section className="border border-line rounded-lg p-4 space-y-3">
+      <h3 className="text-sm text-label-alt">{title}</h3>
       {children}
     </section>
   );
 }
 
 function ChangeList({ items, tone }: { items: ReportCategoryChange[]; tone: string }) {
-  if (items.length === 0) return <p className="text-sm text-zinc-500">없음</p>;
+  if (items.length === 0) return <p className="text-sm text-label-alt">없음</p>;
   return (
     <ul className="space-y-1 text-sm">
       {items.map((c) => (
@@ -37,23 +39,23 @@ function ChangeList({ items, tone }: { items: ReportCategoryChange[]; tone: stri
 function Summary({ s }: { s: NonNullable<MonthlyReport["summary"]> }) {
   const diff = s.spent_diff_pct;
   return (
-    <div className="border border-zinc-800 rounded-lg p-4 flex flex-wrap items-baseline gap-x-6 gap-y-2">
+    <div className="border border-line rounded-lg p-4 flex flex-wrap items-baseline gap-x-6 gap-y-2">
       <div>
-        <div className="text-xs text-zinc-400">지출</div>
+        <div className="text-xs text-label-alt">지출</div>
         <div className="text-2xl font-semibold">{formatWon(s.spent)}</div>
         {diff !== null && (
-          <div className="text-xs text-zinc-400">{`전월 대비 ${diff > 0 ? "+" : ""}${Math.round(diff)}%`}</div>
+          <div className="text-xs text-label-alt">{`전월 대비 ${diff > 0 ? "+" : ""}${Math.round(diff)}%`}</div>
         )}
       </div>
       <div>
-        <div className="text-xs text-zinc-400">수입</div>
+        <div className="text-xs text-label-alt">수입</div>
         <div className="text-lg">{formatWon(s.income)}</div>
       </div>
       <div>
-        <div className="text-xs text-zinc-400">순저축</div>
+        <div className="text-xs text-label-alt">순저축</div>
         <div className="text-lg">{formatWon(s.net_savings)}</div>
         {s.savings_rate !== null && (
-          <div className="text-xs text-zinc-400">{`저축률 ${Math.round(s.savings_rate)}%`}</div>
+          <div className="text-xs text-label-alt">{`저축률 ${Math.round(s.savings_rate)}%`}</div>
         )}
       </div>
     </div>
@@ -66,16 +68,14 @@ export function ReportPage() {
   const q = useMonthlyReport(requested);
   const r = q.data;
 
-  if (q.isLoading) return <p className="p-8 text-zinc-400 text-sm">로딩…</p>;
+  if (q.isLoading) return <p className="p-8 text-label-alt text-sm">로딩…</p>;
   if (q.isError) {
     return (
-      <div role="alert" className="m-8 bg-red-900/30 border border-red-700 text-red-200 text-sm rounded p-3">
-        결산을 불러오는 중 오류가 발생했습니다.
-      </div>
+      <Alert className="m-8">결산을 불러오는 중 오류가 발생했습니다.</Alert>
     );
   }
   if (!r || !r.month || !r.summary) {
-    return <p className="p-8 text-zinc-400">아직 거래가 없습니다. 거래내역에서 명세서를 업로드하세요.</p>;
+    return <p className="p-8 text-label-alt">아직 거래가 없습니다. 거래내역에서 명세서를 업로드하세요.</p>;
   }
 
   const overItems = r.budget?.items.filter((i) => i.level === "over") ?? [];
@@ -84,14 +84,13 @@ export function ReportPage() {
     <div className="max-w-3xl mx-auto p-4 sm:p-8 space-y-4">
       <div className="flex items-center gap-3">
         <h2 className="text-2xl">{monthTitle(r.month)}</h2>
-        <select
+        <Select
           value={r.month}
           onChange={(e) => setParams({ month: e.target.value })}
-          className="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-sm"
           aria-label="결산 월 선택"
         >
           {r.available_months.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
+        </Select>
       </div>
 
       <Summary s={r.summary} />
@@ -103,7 +102,7 @@ export function ReportPage() {
             {overItems.map((i) => <BudgetBar key={i.category} item={i} />)}
           </>
         ) : (
-          <p className="text-sm text-zinc-400">
+          <p className="text-sm text-label-alt">
             예산을 정하면 결산에 성적표가 나와요.{" "}
             <Link to="/budget" className="underline">예산 설정</Link>
           </p>
@@ -113,16 +112,16 @@ export function ReportPage() {
       {r.available_months.includes(r.summary.prev_month) ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Section title="전월보다 늘어난 지출">
-            <ChangeList items={r.category_changes.increased} tone="text-red-300" />
+            <ChangeList items={r.category_changes.increased} tone="text-negative" />
           </Section>
           <Section title="전월보다 줄어든 지출">
-            <ChangeList items={r.category_changes.decreased} tone="text-emerald-300" />
+            <ChangeList items={r.category_changes.decreased} tone="text-positive" />
           </Section>
         </div>
       ) : (
         // 전월 기록이 없으면 모든 카테고리가 "늘어남"으로 보이는 착시 → 비교 생략
         <Section title="전월 대비">
-          <p className="text-sm text-zinc-500">비교할 전월 기록이 없어요</p>
+          <p className="text-sm text-label-alt">비교할 전월 기록이 없어요</p>
         </Section>
       )}
 
@@ -131,7 +130,7 @@ export function ReportPage() {
           {r.top_categories.map((c) => (
             <li key={c.category} className="flex justify-between gap-3">
               <span>{categoryLabel(c.category)}</span>
-              <span className="text-zinc-300 whitespace-nowrap">
+              <span className="text-label-neutral whitespace-nowrap">
                 {`${formatWon(c.amount)} · ${Math.round(c.share * 100)}%`}
               </span>
             </li>
@@ -143,14 +142,14 @@ export function ReportPage() {
         {r.insight ? (
           <div className="space-y-2 text-sm">
             <p>{r.insight.summary}</p>
-            <ul className="space-y-1 text-zinc-300">
+            <ul className="space-y-1 text-label-neutral">
               {r.insight.highlights.map((h, i) => (
                 <li key={i}><span className="font-medium">{h.title}</span> — {h.detail}</li>
               ))}
             </ul>
           </div>
         ) : (
-          <p className="text-sm text-zinc-500">인사이트를 만들지 못했어요</p>
+          <p className="text-sm text-label-alt">인사이트를 만들지 못했어요</p>
         )}
       </Section>
     </div>
