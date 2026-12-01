@@ -1,4 +1,4 @@
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { useAuth } from "../stores/auth";
 
 // 운영: 같은 출처 /api → Vercel rewrite가 API로 프록시 (vercel.json). CORS·교차 사이트 쿠키 문제 없음.
@@ -53,8 +53,10 @@ export async function refreshAccessToken(): Promise<string | null> {
 api.interceptors.response.use(
   (r) => r,
   async (err: AxiosError) => {
-    const original = err.config as any;
-    if (err.response?.status === 401 && !original?._retried) {
+    const original = err.config as
+      | (InternalAxiosRequestConfig & { _retried?: boolean })
+      | undefined;
+    if (err.response?.status === 401 && original && !original._retried) {
       original._retried = true;
       const newToken = await refreshAccessToken();
       if (newToken) {
@@ -68,10 +70,13 @@ api.interceptors.response.use(
   },
 );
 
+/** 거래 한 행. `?` 필드는 체험 모드(/seed/transactions) 데이터에 없어서 선택이다 —
+ *  로그인 사용자 API(/transactions)는 항상 채워 보낸다. */
 export type TransactionRow = {
   id: string;
   txn_date: string;
   txn_time: string | null;
+  /** 지출은 양수, 수입은 음수. 취소 행(is_canceled)도 음수이며 지출을 차감한다. */
   amount: string;
   merchant_raw: string;
   category: string;
@@ -85,22 +90,33 @@ export type TransactionRow = {
   source_type?: string; // "manual" = 직접 입력
 };
 
+/** 서버가 한 번에 주는 최대 행 수 (API의 limit 상한). */
+const MAX_LIMIT_PER_REQUEST = 200;
+
+/** 거래 목록. limit이 서버 상한(200)보다 크면 여러 번 나눠 받아 이어 붙인다 —
+ *  호출부는 "지금까지 N건"만 알면 된다(더 보기 = limit을 늘린다). */
 export async function fetchTransactions(params: {
   month?: string;
   category?: string[];
   search?: string;
   limit?: number;
-  offset?: number;
 }): Promise<TransactionRow[]> {
-  const q = new URLSearchParams();
-  if (params.month) q.set("month", params.month);
-  if (params.category && params.category.length)
-    q.set("category", params.category.join(","));
-  if (params.search) q.set("search", params.search);
-  q.set("limit", String(params.limit ?? 50));
-  q.set("offset", String(params.offset ?? 0));
-  const { data } = await api.get<TransactionRow[]>(`/transactions?${q}`);
-  return data;
+  const want = params.limit ?? 50;
+  const rows: TransactionRow[] = [];
+  for (let offset = 0; offset < want; offset += MAX_LIMIT_PER_REQUEST) {
+    const size = Math.min(MAX_LIMIT_PER_REQUEST, want - offset);
+    const q = new URLSearchParams();
+    if (params.month) q.set("month", params.month);
+    if (params.category && params.category.length)
+      q.set("category", params.category.join(","));
+    if (params.search) q.set("search", params.search);
+    q.set("limit", String(size));
+    q.set("offset", String(offset));
+    const { data } = await api.get<TransactionRow[]>(`/transactions?${q}`);
+    rows.push(...data);
+    if (data.length < size) break; // 마지막 페이지
+  }
+  return rows;
 }
 
 export async function fetchMonths(): Promise<string[]> {

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { useAuth } from "../stores/auth";
+import { useSearchParams } from "react-router-dom";
 import { UploadDropzone } from "../components/UploadDropzone";
 import { Alert } from "../components/ui/Alert";
+import { Button } from "../components/ui/Button";
 import { TransactionList } from "../components/TransactionList";
 import { FilterBar } from "../components/FilterBar";
 import { ManualEntryForm } from "../components/ManualEntryForm";
@@ -10,6 +10,7 @@ import { SameMerchantBanner, type SameMerchantOffer } from "../components/SameMe
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { uploadErrorMessage, uploadSuccessMessage } from "../lib/uploadMessages";
 import {
+  TXN_PAGE_SIZE,
   useTransactions,
   useUploadStatement,
   useCategoryOverride,
@@ -27,12 +28,13 @@ export function AppPage() {
   );
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, 300);
-  const isAuthed = useAuth((s) => s.isAuthed());
-  const nav = useNavigate();
+  // 한 번에 TXN_PAGE_SIZE건씩 — "더 보기"가 이 값을 늘린다.
+  const [limit, setLimit] = useState(TXN_PAGE_SIZE);
 
+  // 필터가 바뀌면 다시 첫 페이지부터.
   useEffect(() => {
-    if (!isAuthed) nav("/login");
-  }, [isAuthed, nav]);
+    setLimit(TXN_PAGE_SIZE);
+  }, [month, categories, debouncedSearch]);
 
   // 대시보드 차트에서 넘어온 ?category= 를 필터에 반영(이미 마운트돼 있어도).
   useEffect(() => {
@@ -43,7 +45,7 @@ export function AppPage() {
     month: month ?? undefined,
     category: categories.length ? categories : undefined,
     search: debouncedSearch || undefined,
-    limit: 200,
+    limit,
   });
   const upload = useUploadStatement();
   const categoryOverride = useCategoryOverride();
@@ -75,6 +77,8 @@ export function AppPage() {
   }
 
   const txns = txnsQuery.data ?? [];
+  // 요청한 만큼 꽉 차서 왔으면 뒤에 더 있을 수 있다.
+  const hasMore = !txnsQuery.isPlaceholderData && txns.length >= limit;
 
   let msg: string | null = null;
   if (upload.isPending) {
@@ -125,6 +129,20 @@ export function AppPage() {
                 essentialOverride.mutate({ id, essentialOverride: override })}
               onDelete={(id) => deleteTxn.mutate(id)}
             />
+          </div>
+        )}
+        {!txnsQuery.isPending && txns.length > 0 && (
+          <div className="mt-4 flex items-center justify-between text-sm text-label-alt">
+            <span>{`${txns.length.toLocaleString()}건 표시 중`}</span>
+            {(hasMore || txnsQuery.isPlaceholderData) && (
+              <Button
+                variant="text"
+                loading={txnsQuery.isFetching}
+                onClick={() => setLimit((n) => n + TXN_PAGE_SIZE)}
+              >
+                {txnsQuery.isFetching ? "불러오는 중…" : "더 보기"}
+              </Button>
+            )}
           </div>
         )}
       </div>

@@ -28,6 +28,9 @@ import {
   type TransactionRow,
 } from "./api";
 
+/** 거래 목록을 한 번에 몇 건씩 보여줄지 — "더 보기"가 이만큼씩 늘린다. */
+export const TXN_PAGE_SIZE = 200;
+
 export type TxnFilters = {
   month?: string;
   category?: string[];
@@ -131,6 +134,18 @@ export function useMonthlyReport(month: string | undefined) {
 
 // --- mutation 훅 ---
 
+/** 거래가 바뀌면 그 거래에서 파생되는 모든 화면 데이터를 무효화한다.
+ *  (인사이트는 서버가 DB 트리거로 해당 월 캐시를 지우므로 다시 조회해야 "생성" 상태가 된다.)
+ *  months: 거래가 추가·삭제돼 월 목록이 달라질 수 있을 때 true. */
+export function invalidateTxnDerived(
+  qc: ReturnType<typeof useQueryClient>,
+  { months = false }: { months?: boolean } = {},
+): void {
+  const keys = ["transactions", "dashboard", "insight", "budget", "report"];
+  if (months) keys.push("months");
+  for (const key of keys) qc.invalidateQueries({ queryKey: [key] });
+}
+
 const CATEGORY_MUTATION_KEY = ["override-category"] as const;
 
 type TxnSnapshot = [QueryKey, TransactionRow[] | undefined][];
@@ -179,12 +194,7 @@ export function useCategoryOverride() {
     onSettled: () => {
       // 경합 가드: 마지막으로 settle되는 mutation만 무효화 (진행 중 낙관적 상태 보존)
       if (qc.isMutating({ mutationKey: CATEGORY_MUTATION_KEY }) === 1) {
-        qc.invalidateQueries({ queryKey: ["transactions"] });
-        qc.invalidateQueries({ queryKey: ["dashboard"] });
-        // 서버가 해당 월 인사이트 캐시를 지운다(DB 트리거) → 다시 조회해 "생성" 상태로.
-        qc.invalidateQueries({ queryKey: ["insight"] });
-        qc.invalidateQueries({ queryKey: ["budget"] });
-        qc.invalidateQueries({ queryKey: ["report"] });
+        invalidateTxnDerived(qc);
       }
     },
   });
@@ -208,12 +218,7 @@ export function useEssentialOverride() {
     },
     onSettled: () => {
       if (qc.isMutating({ mutationKey: ESSENTIAL_MUTATION_KEY }) === 1) {
-        qc.invalidateQueries({ queryKey: ["transactions"] });
-        qc.invalidateQueries({ queryKey: ["dashboard"] });
-        // 서버가 해당 월 인사이트 캐시를 지운다(DB 트리거) → 다시 조회해 "생성" 상태로.
-        qc.invalidateQueries({ queryKey: ["insight"] });
-        qc.invalidateQueries({ queryKey: ["budget"] });
-        qc.invalidateQueries({ queryKey: ["report"] });
+        invalidateTxnDerived(qc);
       }
     },
   });
@@ -224,11 +229,7 @@ export function useApplyToMerchant() {
   return useMutation({
     mutationFn: (id: string) => applyCategoryToMerchant(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["transactions"] });
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
-      qc.invalidateQueries({ queryKey: ["insight"] });
-      qc.invalidateQueries({ queryKey: ["budget"] });
-      qc.invalidateQueries({ queryKey: ["report"] });
+      invalidateTxnDerived(qc);
     },
   });
 }
@@ -239,9 +240,7 @@ export function useCreateTransaction() {
     mutationFn: (input: ManualTransactionInput) => createTransaction(input),
     onSuccess: () => {
       // 새 거래는 월 목록·모든 집계에 영향.
-      for (const key of ["transactions", "months", "dashboard", "insight", "budget", "report"]) {
-        qc.invalidateQueries({ queryKey: [key] });
-      }
+      invalidateTxnDerived(qc, { months: true });
     },
   });
 }
@@ -263,12 +262,7 @@ export function useDeleteTransaction() {
     },
     onSettled: () => {
       // 삭제는 월 목록·집계·인사이트 모두에 영향.
-      qc.invalidateQueries({ queryKey: ["transactions"] });
-      qc.invalidateQueries({ queryKey: ["months"] });
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
-      qc.invalidateQueries({ queryKey: ["insight"] });
-      qc.invalidateQueries({ queryKey: ["budget"] });
-      qc.invalidateQueries({ queryKey: ["report"] });
+      invalidateTxnDerived(qc, { months: true });
     },
   });
 }
@@ -298,12 +292,7 @@ export function useUploadStatement() {
     },
     onSuccess: () => {
       // 업로드는 어느 월/카테고리에 떨어질지 모르므로 관련 캐시 전체 무효화.
-      qc.invalidateQueries({ queryKey: ["transactions"] });
-      qc.invalidateQueries({ queryKey: ["months"] });
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
-      qc.invalidateQueries({ queryKey: ["insight"] });
-      qc.invalidateQueries({ queryKey: ["budget"] });
-      qc.invalidateQueries({ queryKey: ["report"] });
+      invalidateTxnDerived(qc, { months: true });
     },
   });
 }
@@ -317,6 +306,8 @@ export function useGenerateInsight() {
       // 진행 중이던 useInsight fetch가 늦게 도착해 방금 결과를 덮지 않도록 cancel 후 직접 기록.
       await qc.cancelQueries({ queryKey: qk.insight(month) });
       qc.setQueryData(qk.insight(month), data);
+      // 결산(report)은 저장된 인사이트를 함께 싣는다 → 다시 조회.
+      qc.invalidateQueries({ queryKey: ["report"] });
     },
   });
 }
