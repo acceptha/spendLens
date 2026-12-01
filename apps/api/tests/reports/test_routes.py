@@ -6,7 +6,6 @@ import pytest
 from httpx import ASGITransport
 
 from app.budgets import service as budgets
-from app.insights import service as insights
 from app.main import app
 
 
@@ -93,21 +92,8 @@ async def test_budget_scorecard(test_db_pool):
         assert {i["category"]: i["level"] for i in budget["items"]}["coffee"] == "over"
 
 
-async def test_insight_is_generated_once_and_reused(test_db_pool):
-    async with await _client() as ac:
-        h, email = await _signup(ac)
-        await _seed(test_db_pool, email)
-        first = (await ac.get("/reports/monthly?month=2026-09", headers=h)).json()["insight"]
-        assert first and first["summary"]
-        second = (await ac.get("/reports/monthly?month=2026-09", headers=h)).json()["insight"]
-        assert second["generated_at"] == first["generated_at"]
-
-
-async def test_insight_failure_still_returns_report(test_db_pool, monkeypatch):
-    async def boom(*args, **kwargs):
-        raise insights.BudgetExceededError()
-
-    monkeypatch.setattr(insights, "generate", boom)
+async def test_get_report_never_generates_insight(test_db_pool):
+    """GET은 읽기 전용 — 인사이트를 만들지도, monthly_insights에 쓰지도 않는다."""
     async with await _client() as ac:
         h, email = await _signup(ac)
         await _seed(test_db_pool, email)
@@ -115,6 +101,18 @@ async def test_insight_failure_still_returns_report(test_db_pool, monkeypatch):
         assert r.status_code == 200
         assert r.json()["insight"] is None
         assert float(r.json()["summary"]["spent"]) == 72000
+    async with test_db_pool.acquire() as conn:
+        assert await conn.fetchval("SELECT COUNT(*) FROM monthly_insights") == 0
+
+
+async def test_report_includes_insight_once_generated(test_db_pool):
+    async with await _client() as ac:
+        h, email = await _signup(ac)
+        await _seed(test_db_pool, email)
+        gen = await ac.post("/insights/generate", headers=h, json={"month": "2026-09"})
+        assert gen.status_code == 200, gen.text
+        insight = (await ac.get("/reports/monthly?month=2026-09", headers=h)).json()["insight"]
+        assert insight and insight["summary"] == gen.json()["summary"]
 
 
 async def test_isolation_and_errors(test_db_pool):

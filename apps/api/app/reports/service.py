@@ -11,7 +11,6 @@ import asyncpg
 from app.budgets import service as budgets
 from app.dashboard import service as dash
 from app.insights import service as insights
-from app.insights.llm import InsightError
 
 
 async def available_months(conn: asyncpg.Connection, user_id: UUID) -> list[str]:
@@ -89,16 +88,16 @@ async def monthly_report(
         over = sum(1 for i in items if i["level"] == "over")
         budget = {"total": len(items), "kept": len(items) - over, "over": over, "items": items}
 
-    # 결산을 열면 인사이트가 없을 때 자동 생성(캐시 재사용). 실패해도 결산은 보여준다.
-    try:
-        ins = await insights.generate(conn, user_id, month, force=False)
+    # GET은 읽기만 한다 — 저장된 인사이트가 있으면 싣고, 없으면 null.
+    # 생성(쓰기·LLM 비용)은 POST /insights/generate 로만 일어난다(웹 결산 화면이 호출).
+    ins = await insights.get_cached(conn, user_id, month)
+    insight = None
+    if ins is not None:
         insight = {
             "summary": ins["summary"],
             "highlights": ins["highlights"],
             "generated_at": ins["generated_at"],
         }
-    except (insights.BudgetExceededError, InsightError):
-        insight = None
 
     return {
         "month": month,

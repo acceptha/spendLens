@@ -1,4 +1,5 @@
 """Parser registry — auto-detects card issuer from XLSX header signature."""
+import zipfile
 from collections.abc import Callable
 from io import BytesIO
 
@@ -31,6 +32,19 @@ from app.parsers.woori_card import parse_workbook as _woori_parse  # noqa: E402
 
 ParserFn = Callable[[bytes], ParseResult]
 
+# 압축 폭탄 가드 — 업로드는 10MB로 제한되지만 xlsx(zip)는 수백 배로 풀릴 수 있다.
+_MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
+
+
+def _check_uncompressed_size(file_bytes: bytes) -> None:
+    try:
+        with zipfile.ZipFile(BytesIO(file_bytes)) as zf:
+            total = sum(info.file_size for info in zf.infolist())
+    except zipfile.BadZipFile:
+        return  # zip이 아니면 아래 load_workbook이 WORKBOOK_LOAD_FAILED로 처리
+    if total > _MAX_UNCOMPRESSED_BYTES:
+        raise ParseError("FILE_TOO_LARGE", uncompressed_bytes=total)
+
 # Order = detection priority. First matching detect wins.
 _REGISTRY: list[tuple[str, Callable[[openpyxl.Workbook], bool], ParserFn]] = [
     (SOURCE_TYPE_SAMSUNG_XLSX, _detect_samsung, _samsung_parse),
@@ -45,6 +59,7 @@ def detect(file_bytes: bytes) -> tuple[str, ParserFn]:
     Returns (source_type, parser_function) of the first match.
     Raises ParseError('UNKNOWN_CARD_FORMAT', sheets=[...]) if no parser matches.
     """
+    _check_uncompressed_size(file_bytes)
     try:
         wb = openpyxl.load_workbook(BytesIO(file_bytes), read_only=True, data_only=True)
     except Exception as exc:

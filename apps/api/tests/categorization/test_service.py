@@ -23,7 +23,9 @@ async def test_budget_exhausted_short_circuits_to_unknown(monkeypatch):
 
 
 def _patch_llm(monkeypatch, category: str = "shopping"):
-    """Inject a fake Anthropic client into llm._client."""
+    """Inject a fake Anthropic client into llm._client (실제 키가 설정된 상태를 흉내)."""
+    from app.settings import settings
+    monkeypatch.setattr(settings, "anthropic_api_key", "sk-ant-real-looking-key")
     fake_msg = MagicMock()
     fake_msg.content = [MagicMock(text=f'{{"category": "{category}"}}')]
     fake_msg.usage = MagicMock(input_tokens=100, output_tokens=5)
@@ -67,3 +69,13 @@ async def test_llm_records_usage_to_budget(monkeypatch, test_db_pool):
     assert rows[0]["input_tokens"] == 100
     assert rows[0]["output_tokens"] == 5
     assert rows[0]["purpose"] == "categorize"
+
+
+async def test_llm_skipped_when_key_not_configured(monkeypatch):
+    """placeholder 키면 실패할 Anthropic 호출을 아예 하지 않는다."""
+    fake = _patch_llm(monkeypatch)
+    from app.settings import settings
+    monkeypatch.setattr(settings, "anthropic_api_key", "sk-ant-test-placeholder")
+
+    assert await classify("키없는가맹점ABC") == "unknown"
+    assert fake.messages.create.await_count == 0

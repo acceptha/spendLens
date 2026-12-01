@@ -1,4 +1,4 @@
-import re
+import asyncio
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -9,8 +9,9 @@ from app.categorization.essential import ESSENTIAL_CATEGORIES
 from app.categorization.merchant import normalize_merchant
 from app.categorization.service import classify as classify_category
 from app.categorization.service import learned_categories
+from app.dashboard.service import month_range
 from app.db import acquire
-from app.parsers import ParseError, detect
+from app.parsers import ParseError, ParseResult, detect
 from app.parsers.xls import is_xls, xls_to_xlsx
 from app.transactions.schemas import (
     ApplyToMerchantResponse,
@@ -38,7 +39,6 @@ router = APIRouter(prefix="/transactions", tags=["transactions"])
 _MAX_FILE_BYTES = 10 * 1024 * 1024  # 10MB
 _ALLOWED_EXTS = (".xlsx", ".xls")
 _ALLOWED_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-_MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
 
 # TransactionOut 한 행을 만드는 SELECT 컬럼 — 목록·직접 입력 응답이 같은 모양이 되도록 공유.
@@ -48,23 +48,38 @@ _TXN_COLUMNS = """
     category, source_type,
     category AS auto_category,
     user_category_override,
-    COALESCE(user_category_override, category) AS effective_category,
+    effective_category,
     essential_override,
-    CASE WHEN essential_override IS NOT NULL THEN essential_override
-         ELSE (COALESCE(user_category_override, category) = ANY({essential_param}::text[]))
-    END AS effective_essential
+    COALESCE(essential_override, effective_category = ANY({essential_param}::text[]))
+      AS effective_essential
 """
 
 # 고정 상수끼리만 결합(사용자 입력 없음) → S608 오탐.
-_LIST_SQL = "SELECT " + _TXN_COLUMNS.format(essential_param="$7") + """
+_LIST_SQL = "SELECT " + _TXN_COLUMNS.format(essential_param="$8") + """
     FROM transactions
     WHERE user_id = $1
-      AND ($2::text IS NULL OR to_char(txn_date, 'YYYY-MM') = $2)
-      AND ($3::text[] IS NULL OR COALESCE(user_category_override, category) = ANY($3))
-      AND ($4::text IS NULL OR merchant_raw ILIKE '%' || $4 || '%')
-    ORDER BY txn_date DESC, txn_time DESC NULLS LAST, created_at DESC
-    LIMIT $5 OFFSET $6
+      AND ($2::date IS NULL OR (txn_date >= $2 AND txn_date < $3))
+      AND ($4::text[] IS NULL OR effective_category = ANY($4))
+      AND ($5::text IS NULL OR merchant_raw ILIKE '%' || $5 || '%')
+    ORDER BY txn_date DESC, txn_time DESC NULLS LAST, created_at DESC, id
+    LIMIT $6 OFFSET $7
 """  # noqa: S608
+
+
+def _escape_like(s: str) -> str:
+    r"""LIKE 와일드카드(%, _)를 글자 그대로 찾도록 이스케이프(기본 이스케이프 문자 \)."""
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _parse_statement(file_bytes: bytes) -> tuple[str, ParseResult]:
+    """동기 CPU 작업(압축 해제·셀 순회) — 이벤트 루프를 막지 않게 스레드에서 돌린다."""
+    if is_xls(file_bytes):
+        # 레거시 .xls는 메모리에서 .xlsx로 변환해 기존 파서를 그대로 쓴다.
+        file_bytes = xls_to_xlsx(file_bytes)
+    source_type, parser = detect(file_bytes)
+    return source_type, parser(file_bytes)
+
+
 _ONE_SQL = (
     "SELECT " + _TXN_COLUMNS.format(essential_param="$2")  # noqa: S608
     + " FROM transactions WHERE id = $1"
@@ -85,28 +100,31 @@ async def upload(
         # MIME 미스매치는 경고만 (브라우저별 다름) — 확장자 통과면 진행
         pass
 
-    file_bytes = await file.read()
+    # 한도+1바이트까지만 읽는다 — 큰 파일을 통째로 메모리에 올린 뒤 거절하지 않게.
+    file_bytes = await file.read(_MAX_FILE_BYTES + 1)
     if len(file_bytes) > _MAX_FILE_BYTES:
         raise HTTPException(status_code=400, detail={"error": "FILE_TOO_LARGE"})
 
     try:
-        if is_xls(file_bytes):
-            # 레거시 .xls는 메모리에서 .xlsx로 변환해 기존 파서를 그대로 쓴다.
-            file_bytes = xls_to_xlsx(file_bytes)
-        source_type, parser = detect(file_bytes)
-        result = parser(file_bytes)
+        source_type, result = await asyncio.to_thread(_parse_statement, file_bytes)
     except ParseError as e:
         raise HTTPException(status_code=400, detail={"error": e.code, **e.details}) from e
 
     async with acquire() as conn:
         learned = await learned_categories(conn, user_id)
+    # 같은 가맹점이 여러 행이면 분류(Redis·LLM 왕복)는 한 번만.
+    classified: dict[str, str] = {}
     for tx in result.transactions:
-        tx.category = learned.get(normalize_merchant(tx.merchant_raw)) or await classify_category(
-            tx.merchant_raw
-        )
+        category = learned.get(normalize_merchant(tx.merchant_raw))
+        if category is None:
+            if tx.merchant_raw not in classified:
+                classified[tx.merchant_raw] = await classify_category(tx.merchant_raw)
+            category = classified[tx.merchant_raw]
+        tx.category = category
 
     source_file_id = uuid4()
-    async with acquire() as conn:
+    # 한 트랜잭션 — 중간에 실패하면 업로드 기록과 거래가 함께 롤백된다.
+    async with acquire() as conn, conn.transaction():
         await conn.execute(
             """
             INSERT INTO source_files
@@ -155,8 +173,12 @@ async def list_transactions(
     offset: int = 0,
     user_id: UUID = Depends(current_user_id),  # noqa: B008
 ) -> list[TransactionOut]:
-    if month is not None and not _MONTH_RE.match(month):
-        raise HTTPException(status_code=400, detail="INVALID_MONTH_FORMAT")
+    month_from = month_to = None
+    if month is not None:
+        try:
+            month_from, month_to = month_range(month)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="INVALID_MONTH_FORMAT") from exc
     if not (1 <= limit <= 200):
         raise HTTPException(status_code=400, detail="INVALID_LIMIT")
     if offset < 0:
@@ -172,7 +194,8 @@ async def list_transactions(
     async with acquire() as conn:
         rows = await conn.fetch(
             _LIST_SQL,
-            user_id, month, categories, search, limit, offset,
+            user_id, month_from, month_to, categories,
+            _escape_like(search) if search else None, limit, offset,
             list(ESSENTIAL_CATEGORIES),
         )
     return [TransactionOut(**dict(r)) for r in rows]
@@ -237,6 +260,7 @@ async def create_transaction(
     if req.txn_date > today_kst():
         raise HTTPException(status_code=400, detail="FUTURE_DATE")
 
+    category: str
     if req.category is not None:
         category = req.category
     elif req.kind == "income":
