@@ -38,6 +38,7 @@ router = APIRouter(prefix="/transactions", tags=["transactions"])
 
 _MAX_FILE_BYTES = 10 * 1024 * 1024  # 10MB
 _ALLOWED_EXTS = (".xlsx", ".xls")
+_CLASSIFY_CONCURRENCY = 8  # 업로드 한 건이 동시에 여는 분류(LLM) 호출 수
 _ALLOWED_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -112,15 +113,25 @@ async def upload(
 
     async with acquire() as conn:
         learned = await learned_categories(conn, user_id)
-    # 같은 가맹점이 여러 행이면 분류(Redis·LLM 왕복)는 한 번만.
-    classified: dict[str, str] = {}
+    # 분류(Redis·LLM 왕복)는 가맹점당 한 번만, 그리고 동시에 — LLM 호출은 건당 0.5~1초라
+    # 순차로 돌리면 처음 보는 가맹점이 많은 명세서에서 수십 초가 걸린다.
+    pending = list(dict.fromkeys(
+        tx.merchant_raw for tx in result.transactions
+        if normalize_merchant(tx.merchant_raw) not in learned
+    ))
+    limiter = asyncio.Semaphore(_CLASSIFY_CONCURRENCY)
+
+    async def _classify(merchant: str) -> str:
+        async with limiter:
+            return await classify_category(merchant)
+
+    classified = dict(zip(
+        pending, await asyncio.gather(*(_classify(m) for m in pending)), strict=True
+    ))
     for tx in result.transactions:
-        category = learned.get(normalize_merchant(tx.merchant_raw))
-        if category is None:
-            if tx.merchant_raw not in classified:
-                classified[tx.merchant_raw] = await classify_category(tx.merchant_raw)
-            category = classified[tx.merchant_raw]
-        tx.category = category
+        tx.category = (
+            learned.get(normalize_merchant(tx.merchant_raw)) or classified[tx.merchant_raw]
+        )
 
     source_file_id = uuid4()
     # 한 트랜잭션 — 중간에 실패하면 업로드 기록과 거래가 함께 롤백된다.
