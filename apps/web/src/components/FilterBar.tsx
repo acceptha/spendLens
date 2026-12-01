@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { fetchMonths } from "../lib/api";
 import { CATEGORIES } from "./CategoryChip";
 import { categoryLabel } from "../lib/categories";
+import { Button } from "./ui/Button";
+import { Select } from "./ui/Select";
+import { TextField } from "./ui/TextField";
 
 type Props = {
   month: string | null;
@@ -41,11 +44,10 @@ export function FilterBar({ month, setMonth, categories, setCategories, search, 
   }
 
   return (
-    <div className="flex flex-wrap gap-2 p-4 border-b border-zinc-800 items-center">
-      <select
+    <div className="flex flex-wrap gap-2 p-4 border-b border-line items-center">
+      <Select
         value={month ?? ""}
         onChange={(e) => setMonth(e.target.value || null)}
-        className="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-sm"
         aria-label="월 선택"
       >
         <option value="">전체 기간</option>
@@ -54,24 +56,24 @@ export function FilterBar({ month, setMonth, categories, setCategories, search, 
             {m}
           </option>
         ))}
-      </select>
+      </Select>
 
-      <input
+      <TextField
         type="text"
         placeholder="가맹점 검색"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-sm flex-1 min-w-[120px]"
+        className="flex-1 min-w-[120px]"
         aria-label="검색"
       />
 
       <details ref={detailsRef} className="relative">
-        <summary className="cursor-pointer text-sm text-zinc-400 px-2 py-1 border border-zinc-700 rounded list-none">
+        <summary className="cursor-pointer text-sm text-label-alt px-2 py-1 border border-line-strong rounded list-none">
           카테고리 ({categories.length})
         </summary>
-        <div className="absolute top-full right-0 mt-1 bg-zinc-900 border border-zinc-700 rounded p-2 z-10 max-h-72 overflow-y-auto whitespace-nowrap">
+        <div className="absolute top-full right-0 mt-1 bg-surface-raised border border-line-strong rounded p-2 z-10 max-h-72 overflow-y-auto whitespace-nowrap">
           {CATEGORIES.map((c) => (
-            <label key={c} className="block text-xs text-zinc-200 hover:bg-zinc-800 px-2 py-1 cursor-pointer">
+            <label key={c} className="block text-xs text-label hover:bg-surface-hover px-2 py-1 cursor-pointer">
               <input
                 type="checkbox"
                 checked={categories.includes(c)}
@@ -86,12 +88,9 @@ export function FilterBar({ month, setMonth, categories, setCategories, search, 
       </details>
 
       {categories.length > 0 && (
-        <button
-          onClick={() => setCategories([])}
-          className="text-xs text-zinc-500 hover:text-white"
-        >
+        <Button variant="text" size="xs" onClick={() => setCategories([])}>
           ✕ 카테고리 초기화
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -19,7 +19,7 @@ export function BudgetSummaryCard({ month }: { month: string | undefined }) {
 
   if (items.length === 0) {
     return (
-      <Link to={href} className="block border border-zinc-800 rounded-lg p-4 text-sm text-zinc-400 hover:text-white">
+      <Link to={href} className="block border border-line rounded-lg p-4 text-sm text-label-alt hover:text-label-strong">
         예산 설정하기 →
       </Link>
     );
@@ -32,13 +32,13 @@ export function BudgetSummaryCard({ month }: { month: string | undefined }) {
     .slice(0, 3);
 
   return (
-    <Link to={href} className="block border border-zinc-800 rounded-lg p-4 space-y-3 hover:border-zinc-600">
-      <div className="text-sm text-zinc-400">이번 달 예산</div>
+    <Link to={href} className="block border border-line rounded-lg p-4 space-y-3 hover:border-line-emphasis">
+      <div className="text-sm text-label-alt">이번 달 예산</div>
       {total && <BudgetBar item={total} />}
       {alerts.length > 0 && (
         <ul className="text-sm space-y-1">
           {alerts.map((i) => (
-            <li key={i.category} className={i.level === "over" ? "text-red-300" : "text-amber-300"}>
+            <li key={i.category} className={i.level === "over" ? "text-negative" : "text-cautionary"}>
               {alertText(i)}
             </li>
           ))}

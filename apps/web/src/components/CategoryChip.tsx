@@ -40,19 +40,19 @@ export function CategoryChip({ effective, isOverridden, onChange }: Props) {
     <div ref={ref} className="relative inline-block">
       <button
         onClick={() => setOpen((v) => !v)}
-        className={`${bg} text-white text-xs px-2 py-0.5 rounded`}
+        className={`${bg} text-label-strong text-xs px-2 py-0.5 rounded`}
         aria-label={`카테고리: ${categoryLabel(effective)}`}
       >
         {categoryLabel(effective)}{dot} ▾
       </button>
       {open && (
-        <div className="absolute top-full left-0 mt-1 bg-zinc-900 border border-zinc-700 rounded shadow-lg z-10 max-h-60 overflow-y-auto">
+        <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded shadow-lg z-10 max-h-60 overflow-y-auto">
           {CATEGORIES.map((c) => (
             <button
               key={c}
               onClick={() => pick(c)}
-              className={`block w-full text-left px-3 py-1 text-xs hover:bg-zinc-800 whitespace-nowrap ${
-                c === effective ? "text-blue-400" : "text-zinc-200"
+              className={`block w-full text-left px-3 py-1 text-xs hover:bg-surface-hover whitespace-nowrap ${
+                c === effective ? "text-primary-label" : "text-label"
               }`}
             >
               {c === effective ? "✓ " : "  "}{categoryLabel(c)}

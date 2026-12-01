@@ -17,7 +17,7 @@ export function MetricStrip({ summary }: { summary: SummaryResponse }) {
         <Text>지출 총액</Text>
         <Metric className={METRIC_CLS}>{won(summary.total_amount)}</Metric>
         {diff !== null && (
-          <Text className="text-zinc-400 mt-1">
+          <Text className="text-label-alt mt-1">
             전월 대비 {diff > 0 ? "+" : ""}{diff.toFixed(1)}%
           </Text>
         )}

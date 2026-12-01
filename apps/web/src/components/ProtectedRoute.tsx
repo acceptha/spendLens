@@ -10,7 +10,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   // (새로고침/직접 진입 시 로그인 페이지로 튕기는 문제 방지).
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-zinc-400 text-sm">
+      <div className="min-h-screen flex items-center justify-center text-label-alt text-sm">
         로딩…
       </div>
     );

@@ -1,5 +1,6 @@
 import { Card, Title, Text } from "@tremor/react";
 import { useInsight, useGenerateInsight } from "../lib/queries";
+import { Button } from "./ui/Button";
 
 const TYPE_LABEL: Record<string, string> = {
   top_growth: "📈 급증", anomaly: "⚠️ 이상", saving_tip: "💡 절약 팁",
@@ -29,19 +30,18 @@ export function InsightCard({ month }: { month: string }) {
     <Card>
       <div className="flex items-center justify-between">
         <Title>월간 인사이트</Title>
-        <button onClick={onGenerate} disabled={loading}
-          className="bg-blue-700 text-white text-xs px-3 py-1 rounded disabled:opacity-50">
+        <Button size="xs" onClick={onGenerate} loading={loading}>
           {loading ? "생성 중…" : insight ? "다시 생성" : "인사이트 생성"}
-        </button>
+        </Button>
       </div>
-      {error && <Text className="text-red-400 mt-2">{error}</Text>}
+      {error && <Text className="text-negative mt-2">{error}</Text>}
       {insight && (
         <div className="mt-3 space-y-2">
-          <Text className="text-zinc-200">{insight.summary}</Text>
+          <Text className="text-label">{insight.summary}</Text>
           <ul className="space-y-1">
             {insight.highlights.map((h, i) => (
-              <li key={i} className="text-sm text-zinc-300">
-                <span className="text-zinc-400">{TYPE_LABEL[h.type] ?? h.type}</span>{" "}
+              <li key={i} className="text-sm text-label-neutral">
+                <span className="text-label-alt">{TYPE_LABEL[h.type] ?? h.type}</span>{" "}
                 <b>{h.title}</b> — {h.detail}
               </li>
             ))}
@@ -49,7 +49,7 @@ export function InsightCard({ month }: { month: string }) {
         </div>
       )}
       {!insight && !error && (
-        <Text className="text-zinc-500 mt-2">버튼을 눌러 이번 달 지출 인사이트를 생성하세요.</Text>
+        <Text className="text-label-alt mt-2">버튼을 눌러 이번 달 지출 인사이트를 생성하세요.</Text>
       )}
     </Card>
   );

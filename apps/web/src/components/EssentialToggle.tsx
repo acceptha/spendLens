@@ -25,7 +25,7 @@ export function EssentialToggle({ override, effective, onChange }: Props) {
 
   return (
     <button onClick={() => onChange(next(override))}
-      className={`${cls} text-white text-xs px-2 py-0.5 rounded`}
+      className={`${cls} text-label-strong text-xs px-2 py-0.5 rounded`}
       aria-label={`필수 여부: ${label}`}>
       {label}
     </button>

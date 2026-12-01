@@ -1,5 +1,7 @@
 import { categoryLabel } from "../lib/categories";
 import { ro } from "../lib/format";
+import { Alert } from "./ui/Alert";
+import { Button } from "./ui/Button";
 
 export type SameMerchantOffer = { id: string; merchant: string; category: string; count: number };
 
@@ -12,17 +14,14 @@ export function SameMerchantBanner({ offer, onApply, onDismiss, pending }: {
 }) {
   const label = categoryLabel(offer.category);
   return (
-    <div role="status" className="mb-4 flex flex-wrap items-center gap-2 bg-blue-950/50 border border-blue-800 text-blue-100 text-sm rounded p-3">
+    <Alert tone="info" className="mb-4 flex flex-wrap items-center gap-2">
       <span className="flex-1 min-w-0">
         {`같은 가맹점 '${offer.merchant}' 거래 ${offer.count}건도 '${label}'${ro(label)} 바꿀까요?`}
       </span>
-      <button onClick={onApply} disabled={pending}
-        className="px-3 py-1 rounded bg-blue-600 text-white disabled:opacity-50">
-        모두 변경
-      </button>
-      <button onClick={onDismiss} className="px-2 py-1 text-blue-200 hover:text-white">
+      <Button onClick={onApply} disabled={pending}>모두 변경</Button>
+      <button onClick={onDismiss} className="px-2 py-1 text-info-on hover:text-label-strong">
         닫기
       </button>
-    </div>
+    </Alert>
   );
 }

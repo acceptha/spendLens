@@ -38,7 +38,7 @@ export function App() {
   return (
     <BrowserRouter>
       <Nav />
-      <Suspense fallback={<div className="p-8 text-zinc-400 text-sm">로딩…</div>}>
+      <Suspense fallback={<div className="p-8 text-label-alt text-sm">로딩…</div>}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/guest" element={<GuestPage />} />

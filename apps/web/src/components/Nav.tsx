@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../stores/auth";
+import { Button } from "./ui/Button";
 
 export function Nav() {
   const isAuthed = useAuth((s) => !!s.accessToken);
@@ -13,8 +14,8 @@ export function Nav() {
   const linkCls = (path: string) =>
     `px-2 sm:px-3 py-1 rounded text-sm sm:text-base whitespace-nowrap shrink-0 ${
       loc.pathname === path
-        ? "bg-zinc-800 text-white"
-        : "text-zinc-400 hover:text-white"
+        ? "bg-surface-hover text-label-strong"
+        : "text-label-alt hover:text-label-strong"
     }`;
 
   async function logout() {
@@ -28,17 +29,17 @@ export function Nav() {
   }
 
   return (
-    <nav className="flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-3 border-b border-zinc-800 bg-zinc-950">
+    <nav className="flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-3 border-b border-line bg-surface">
       {/* 모바일(375px)에선 메뉴 4개가 들어가도록 로고 숨김 */}
-      <span className="hidden sm:inline font-bold text-base text-white mr-4 shrink-0 whitespace-nowrap">spendLens</span>
+      <span className="hidden sm:inline font-bold text-base text-label-strong mr-4 shrink-0 whitespace-nowrap">spendLens</span>
       <Link to="/app" className={linkCls("/app")}>거래내역</Link>
       <Link to="/dashboard" className={linkCls("/dashboard")}>대시보드</Link>
       <Link to="/budget" className={linkCls("/budget")}>예산</Link>
       <Link to="/report" className={linkCls("/report")}>결산</Link>
       <div className="flex-1" />
-      <button onClick={logout} className="text-sm text-zinc-400 hover:text-white whitespace-nowrap shrink-0">
+      <Button variant="text" onClick={logout} className="whitespace-nowrap shrink-0">
         로그아웃
-      </button>
+      </Button>
     </nav>
   );
 }

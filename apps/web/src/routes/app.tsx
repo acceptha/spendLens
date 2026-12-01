@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../stores/auth";
 import { UploadDropzone } from "../components/UploadDropzone";
+import { Alert } from "../components/ui/Alert";
 import { TransactionList } from "../components/TransactionList";
 import { FilterBar } from "../components/FilterBar";
 import { ManualEntryForm } from "../components/ManualEntryForm";
@@ -90,7 +91,7 @@ export function AppPage() {
         <h2 className="text-2xl mb-4">거래내역</h2>
         <UploadDropzone onFile={(file) => upload.mutate(file)} />
         <ManualEntryForm />
-        {msg && <p className="my-4 text-sm text-zinc-400">{msg}</p>}
+        {msg && <p className="my-4 text-sm text-label-alt">{msg}</p>}
       </div>
       <FilterBar
         month={month}
@@ -102,9 +103,7 @@ export function AppPage() {
       />
       <div className="max-w-3xl mx-auto p-4 sm:p-8">
         {txnsQuery.isError && (
-          <div role="alert" className="mb-4 bg-red-900/30 border border-red-700 text-red-200 text-sm rounded p-3">
-            거래를 불러오는 중 오류가 발생했습니다.
-          </div>
+          <Alert className="mb-4">거래를 불러오는 중 오류가 발생했습니다.</Alert>
         )}
         {offer && (
           <SameMerchantBanner
@@ -114,9 +113,9 @@ export function AppPage() {
             onDismiss={() => setOffer(null)}
           />
         )}
-        {appliedMsg && <p role="status" className="mb-4 text-sm text-emerald-300">{appliedMsg}</p>}
+        {appliedMsg && <p role="status" className="mb-4 text-sm text-positive">{appliedMsg}</p>}
         {txnsQuery.isPending ? (
-          <p className="text-zinc-400 text-sm">로딩…</p>
+          <p className="text-label-alt text-sm">로딩…</p>
         ) : (
           <div className={txnsQuery.isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}>
             <TransactionList
