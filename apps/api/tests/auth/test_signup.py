@@ -60,3 +60,15 @@ async def test_signup_rate_limit_after_5_attempts():
     assert r.status_code == 429
     assert r.json()["detail"] == "TOO_MANY_REQUESTS"
     assert "retry-after" in {k.lower() for k in r.headers}
+
+
+async def test_signup_disabled_returns_403(monkeypatch):
+    from app.main import app
+    from app.settings import settings
+    monkeypatch.setattr(settings, "signup_enabled", False)
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="https://test") as client:
+        r = await client.post("/auth/signup",
+                              json={"email": "closed@example.com", "password": "abcd1234"})
+    assert r.status_code == 403
+    assert r.json()["detail"] == "SIGNUP_DISABLED"
