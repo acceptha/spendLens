@@ -9,8 +9,9 @@ import { categoryLabel } from "../lib/categories";
 const FIRST_CATEGORY = CATEGORIES[0]; // "coffee"
 const FIRST_CATEGORY_LABEL = categoryLabel(FIRST_CATEGORY); // "커피"
 
-const { fetchTransactionsMock, patchCategoryMock, applyMock } = vi.hoisted(() => ({
+const { fetchTransactionsMock, patchCategoryMock, applyMock, postMock } = vi.hoisted(() => ({
   fetchTransactionsMock: vi.fn(), patchCategoryMock: vi.fn(), applyMock: vi.fn(),
+  postMock: vi.fn(),
 }));
 vi.mock("../lib/api", () => ({
   fetchTransactions: fetchTransactionsMock,
@@ -19,7 +20,7 @@ vi.mock("../lib/api", () => ({
   fetchCashflowByMonth: vi.fn(), fetchByEssential: vi.fn(), fetchTopMerchants: vi.fn(),
   fetchInsight: vi.fn(), generateInsight: vi.fn(),
   patchCategory: patchCategoryMock, patchEssential: vi.fn(),
-  applyCategoryToMerchant: applyMock, createTransaction: vi.fn(), api: { post: vi.fn() },
+  applyCategoryToMerchant: applyMock, createTransaction: vi.fn(), api: { post: postMock },
 }));
 
 import { AppPage } from "./app";
@@ -29,6 +30,7 @@ describe("AppPage", () => {
     fetchTransactionsMock.mockReset().mockResolvedValue([]);
     patchCategoryMock.mockReset();
     applyMock.mockReset();
+    postMock.mockReset();
     useAuth.getState().setAccess("test-token"); // 인증 상태 → /login 리다이렉트 방지
   });
 
@@ -197,5 +199,37 @@ describe("AppPage", () => {
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
     expect(await screen.findByText("1건 표시 중")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
+  });
+
+  it("shows a loading bar while uploading, then a completion toast", async () => {
+    let finish!: (v: unknown) => void;
+    postMock.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
+
+    fireEvent.drop(screen.getByText(/드래그하거나 클릭/), {
+      dataTransfer: { files: [new File(["x"], "samsung.xlsx")] },
+    });
+    expect(await screen.findByRole("progressbar", { name: "업로드 진행" })).toBeInTheDocument();
+    expect(screen.getByText("samsung.xlsx")).toBeInTheDocument();
+
+    finish({ data: { uploaded: 12, skipped: 3 } });
+    const toast = await screen.findByRole("status");
+    expect(toast).toHaveTextContent("완료");
+    expect(toast).toHaveTextContent("12건 추가, 이미 있던 3건은 건너뜀");
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("shows a failure toast with the reason when the upload is rejected", async () => {
+    postMock.mockRejectedValue({
+      response: { status: 400, data: { detail: { error: "UNKNOWN_CARD_FORMAT" } } },
+    });
+    renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
+
+    fireEvent.drop(screen.getByText(/드래그하거나 클릭/), {
+      dataTransfer: { files: [new File(["x"], "etc.xlsx")] },
+    });
+    const toast = await screen.findByRole("alert");
+    expect(toast).toHaveTextContent("실패");
+    expect(toast).toHaveTextContent("지원하지 않는 명세서 형식입니다");
   });
 });

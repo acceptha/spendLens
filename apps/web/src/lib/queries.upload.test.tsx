@@ -29,7 +29,10 @@ describe("useUploadStatement", () => {
     act(() => result.current.mutate(new File(["x"], "a.xlsx")));
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(postMock).toHaveBeenCalledWith("/transactions/upload", expect.any(FormData));
+    expect(postMock).toHaveBeenCalledWith(
+      "/transactions/upload", expect.any(FormData),
+      expect.objectContaining({ onUploadProgress: expect.any(Function) }),
+    );
     expect(result.current.data).toEqual({ uploaded: 3, skipped: 1 });
 
     const invalidatedRoots = invalidateSpy.mock.calls.map(

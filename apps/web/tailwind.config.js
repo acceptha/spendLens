@@ -119,6 +119,16 @@ export default {
           },
         },
       },
+      keyframes: {
+        // 진행률을 알 수 없을 때의 로딩바 — 막대가 왼쪽에서 오른쪽으로 흐른다.
+        indeterminate: {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(300%)" },
+        },
+      },
+      animation: {
+        indeterminate: "indeterminate 1.2s ease-in-out infinite",
+      },
       boxShadow: {
         "tremor-input": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
         "tremor-card": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",

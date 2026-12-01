@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { UploadDropzone } from "../components/UploadDropzone";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
+import { Toast } from "../components/ui/Toast";
 import { TransactionList } from "../components/TransactionList";
 import { FilterBar } from "../components/FilterBar";
 import { ManualEntryForm } from "../components/ManualEntryForm";
@@ -53,10 +54,21 @@ export function AppPage() {
   const deleteTxn = useDeleteTransaction();
   const applyToMerchant = useApplyToMerchant();
   const [offer, setOffer] = useState<SameMerchantOffer | null>(null);
-  const [appliedMsg, setAppliedMsg] = useState<string | null>(null);
+  // 작업 결과 알림(업로드 완료·실패, 일괄 변경) — 하단에 잠깐 떴다 사라진다.
+  const [toast, setToast] = useState<{ tone: "positive" | "negative"; text: string } | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
+  const [uploadingName, setUploadingName] = useState<string | null>(null);
+
+  function uploadFile(file: File) {
+    setToast(null);
+    setUploadingName(file.name);
+    upload.mutate(file, {
+      onSuccess: (res) => setToast({ tone: "positive", text: uploadSuccessMessage(res) }),
+      onError: (err) => setToast({ tone: "negative", text: uploadErrorMessage(err) }),
+    });
+  }
 
   function changeCategory(id: string, category: string) {
-    setAppliedMsg(null);
     categoryOverride.mutate({ id, category }, {
       onSuccess: (res) => {
         setOffer(res && res.same_merchant_pending > 0 && res.merchant
@@ -71,7 +83,7 @@ export function AppPage() {
     applyToMerchant.mutate(offer.id, {
       onSuccess: (res) => {
         setOffer(null);
-        setAppliedMsg(`${res.updated}건 변경됨`);
+        setToast({ tone: "positive", text: `${res.updated}건 변경됨` });
       },
     });
   }
@@ -80,22 +92,17 @@ export function AppPage() {
   // 요청한 만큼 꽉 차서 왔으면 뒤에 더 있을 수 있다.
   const hasMore = !txnsQuery.isPlaceholderData && txns.length >= limit;
 
-  let msg: string | null = null;
-  if (upload.isPending) {
-    msg = "업로드 중...";
-  } else if (upload.isError) {
-    msg = uploadErrorMessage(upload.error);
-  } else if (upload.isSuccess) {
-    msg = uploadSuccessMessage(upload.data);
-  }
-
   return (
     <div className="min-h-screen">
       <div className="max-w-3xl mx-auto p-4 sm:p-8">
         <h2 className="text-2xl mb-4">거래내역</h2>
-        <UploadDropzone onFile={(file) => upload.mutate(file)} />
+        <UploadDropzone
+          onFile={uploadFile}
+          uploading={upload.isPending}
+          progress={upload.progress}
+          fileName={uploadingName}
+        />
         <ManualEntryForm />
-        {msg && <p className="my-4 text-sm text-label-alt">{msg}</p>}
       </div>
       <FilterBar
         month={month}
@@ -117,7 +124,6 @@ export function AppPage() {
             onDismiss={() => setOffer(null)}
           />
         )}
-        {appliedMsg && <p role="status" className="mb-4 text-sm text-positive">{appliedMsg}</p>}
         {txnsQuery.isPending ? (
           <p className="text-label-alt text-sm">로딩…</p>
         ) : (
@@ -146,6 +152,7 @@ export function AppPage() {
           </div>
         )}
       </div>
+      {toast && <Toast tone={toast.tone} onClose={closeToast}>{toast.text}</Toast>}
     </div>
   );
 }

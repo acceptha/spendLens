@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   useQuery,
   useMutation,
@@ -281,20 +282,28 @@ export function useSaveBudget() {
 
 export type UploadResult = { uploaded: number; skipped: number };
 
+/** 명세서 업로드. `progress`는 파일 전송 진행률(0~1) — 전송 전이나 진행률을 알 수 없으면 null.
+ *  전송이 끝난 뒤(1)에도 서버가 파싱·분류·저장을 마칠 때까지 isPending은 true다. */
 export function useUploadStatement() {
   const qc = useQueryClient();
-  return useMutation({
+  const [progress, setProgress] = useState<number | null>(null);
+  const mutation = useMutation({
     mutationFn: async (file: File): Promise<UploadResult> => {
       const fd = new FormData();
       fd.append("file", file);
-      const { data } = await api.post<UploadResult>("/transactions/upload", fd);
+      setProgress(null);
+      const { data } = await api.post<UploadResult>("/transactions/upload", fd, {
+        onUploadProgress: (e) => setProgress(e.total ? e.loaded / e.total : null),
+      });
       return data;
     },
+    onSettled: () => setProgress(null),
     onSuccess: () => {
       // 업로드는 어느 월/카테고리에 떨어질지 모르므로 관련 캐시 전체 무효화.
       invalidateTxnDerived(qc, { months: true });
     },
   });
+  return { ...mutation, progress };
 }
 
 export function useGenerateInsight() {
