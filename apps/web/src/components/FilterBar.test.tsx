@@ -149,4 +149,19 @@ describe("FilterBar", () => {
     setup({ month: "2026-05" });
     expect(screen.getByRole("button", { name: "전체 초기화" })).toBeInTheDocument();
   });
+
+  it("offers category management under the category list only when a handler is given", () => {
+    const onManageCategories = vi.fn();
+    const { unmount } = render(
+      <FilterBar month={null} setMonth={() => {}} categories={[]} setCategories={() => {}}
+        search="" setSearch={() => {}} />,
+    );
+    expect(screen.queryByRole("button", { name: "+ 카테고리 추가·관리" })).not.toBeInTheDocument();
+    unmount();
+
+    setup({ onManageCategories });
+    fireEvent.click(screen.getByLabelText("카테고리 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "+ 카테고리 추가·관리" }));
+    expect(onManageCategories).toHaveBeenCalledTimes(1);
+  });
 });

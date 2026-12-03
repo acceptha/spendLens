@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchMonths } from "../lib/api";
 import { CATEGORIES } from "./CategoryChip";
 import { categoryLabel, categoryNames, type CustomCategory } from "../lib/categories";
@@ -20,11 +20,16 @@ type Props = {
   paymentOptions?: { value: string; label: string }[];
   /** 사용자가 추가한 카테고리 — 기본 카테고리 뒤에 나온다. */
   customCategories?: CustomCategory[];
+  /** 필터들 앞(맨 왼쪽)에 놓는 것 — 거래내역의 "+ 직접 입력" 버튼. 필터와는 구분선으로 나뉜다. */
+  leading?: ReactNode;
+  /** 주면 카테고리 목록 아래에 "카테고리 관리"가 나온다. */
+  onManageCategories?: () => void;
 };
 
 export function FilterBar({
   month, setMonth, categories, setCategories, search, setSearch,
   paymentMethod = null, setPaymentMethod, paymentOptions, customCategories = [],
+  onManageCategories, leading,
 }: Props) {
   const names = categoryNames(customCategories);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
@@ -103,6 +108,13 @@ export function FilterBar({
             )}
           </div>
 
+          {leading && (
+            <>
+              {leading}
+              <span aria-hidden="true" className="h-5 w-px bg-line-strong" />
+            </>
+          )}
+
           <Select
             value={month ?? ""}
             onChange={(e) => setMonth(e.target.value || null)}
@@ -140,7 +152,8 @@ export function FilterBar({
               )}
               <span aria-hidden="true" className="ml-1.5 text-xs text-label-alt">▾</span>
             </summary>
-            <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded p-2 z-10 max-h-72 overflow-y-auto whitespace-nowrap">
+            <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded z-10 whitespace-nowrap">
+              <div className="p-2 max-h-64 overflow-y-auto">
               {allKeys.map((c) => (
                 <label key={c} className="block text-xs text-label hover:bg-surface-hover px-2 py-1 cursor-pointer">
                   <input
@@ -153,6 +166,20 @@ export function FilterBar({
                   {categoryLabel(c, names)}
                 </label>
               ))}
+              </div>
+              {onManageCategories && (
+                // 목록이 길어도 항상 보이도록 스크롤 영역 밖에 둔다.
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (detailsRef.current) detailsRef.current.open = false;
+                    onManageCategories();
+                  }}
+                  className="block w-full border-t border-line px-4 py-2 text-left text-xs text-label-alt hover:bg-surface-hover hover:text-label-strong"
+                >
+                  + 카테고리 추가·관리
+                </button>
+              )}
             </div>
           </details>
         </div>

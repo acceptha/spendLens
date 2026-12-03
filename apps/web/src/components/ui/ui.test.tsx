@@ -22,6 +22,13 @@ describe("Button", () => {
     expect(btn).toHaveClass("bg-primary");
   });
 
+  it("test_button_outline_variant_has_border_not_fill", () => {
+    render(<Button variant="outline">+ 직접 입력</Button>);
+    const cls = screen.getByRole("button", { name: "+ 직접 입력" }).className;
+    expect(cls).toContain("border-line-strong");
+    expect(cls).not.toContain("bg-primary");
+  });
+
   it("test_button_text_variant_keeps_caller_class", () => {
     render(<Button variant="text" className="shrink-0">닫기</Button>);
     const btn = screen.getByRole("button", { name: "닫기" });

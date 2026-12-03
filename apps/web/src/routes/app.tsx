@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { UploadDropzone } from "../components/UploadDropzone";
+import {
+  PageFileDrop, UploadButton, UploadDropzone, UploadProgress,
+} from "../components/UploadDropzone";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { Toast } from "../components/ui/Toast";
@@ -74,6 +76,8 @@ export function AppPage() {
     };
   }, [paymentMethodsQ.data]);
   const [offer, setOffer] = useState<SameMerchantOffer | null>(null);
+  const [managingCategories, setManagingCategories] = useState(false);
+  const [addingManual, setAddingManual] = useState(false);
   // 작업 결과 알림(업로드 완료·실패, 일괄 변경) — 하단에 잠깐 떴다 사라진다.
   const [toast, setToast] = useState<{ tone: "positive" | "negative"; text: string } | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
@@ -111,19 +115,23 @@ export function AppPage() {
   const txns = txnsQuery.data ?? [];
   // 요청한 만큼 꽉 차서 왔으면 뒤에 더 있을 수 있다.
   const hasMore = !txnsQuery.isPlaceholderData && txns.length >= limit;
+  const hasFilter =
+    month !== null || categories.length > 0 || debouncedSearch !== "" || paymentMethod !== null;
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-4xl mx-auto p-4 sm:p-8">
-        <h2 className="text-2xl mb-4">거래내역</h2>
-        <UploadDropzone
-          onFile={uploadFile}
-          uploading={upload.isPending}
-          progress={upload.progress}
-          fileName={uploadingName}
-        />
-        <ManualEntryForm />
-        <CategoryManager />
+      <PageFileDrop onFile={uploadFile} uploading={upload.isPending} />
+      {/* 제목 줄: 왼쪽 제목, 오른쪽 업로드 버튼. 진행 표시는 아래 한 줄을 다 쓴다(order-last w-full). */}
+      <div className="max-w-4xl mx-auto px-4 sm:px-8 pt-4 sm:pt-8 pb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <h2 className="text-2xl mr-auto">거래내역</h2>
+        {upload.isPending && (
+          <UploadProgress
+            className="order-last w-full"
+            progress={upload.progress}
+            fileName={uploadingName}
+          />
+        )}
+        <UploadButton onFile={uploadFile} uploading={upload.isPending} />
       </div>
       <FilterBar
         month={month}
@@ -136,8 +144,21 @@ export function AppPage() {
         setPaymentMethod={setPaymentMethod}
         paymentOptions={payment.filterOptions}
         customCategories={customCategories.list}
+        onManageCategories={() => setManagingCategories(true)}
+        leading={
+          <Button
+            variant="outline"
+            type="button"
+            aria-expanded={addingManual}
+            onClick={() => setAddingManual((v) => !v)}
+          >
+            + 직접 입력
+          </Button>
+        }
       />
       <div className="max-w-4xl mx-auto p-4 sm:p-8">
+        <ManualEntryForm open={addingManual} onClose={() => setAddingManual(false)} />
+        <CategoryManager open={managingCategories} onClose={() => setManagingCategories(false)} />
         {txnsQuery.isError && (
           <Alert className="mb-4">거래를 불러오는 중 오류가 발생했습니다.</Alert>
         )}
@@ -152,6 +173,13 @@ export function AppPage() {
         )}
         {txnsQuery.isPending ? (
           <p className="text-label-alt text-sm">로딩…</p>
+        ) : txns.length === 0 && !txnsQuery.isError && !txnsQuery.isPlaceholderData ? (
+          hasFilter ? (
+            <p className="text-label-alt text-sm">조건에 맞는 거래가 없습니다.</p>
+          ) : (
+            // 처음 쓰는 화면 — 목록 자리에 큰 업로드 상자.
+            <UploadDropzone onFile={uploadFile} uploading={upload.isPending} />
+          )
         ) : (
           <div className={txnsQuery.isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}>
             <TransactionList

@@ -17,9 +17,9 @@ function errorMessage(err: unknown): string {
   return "저장하지 못했습니다. 잠시 후 다시 시도해주세요.";
 }
 
-/** 내 카테고리 추가·이름 변경·삭제. 기본 카테고리는 여기서 바꾸지 않는다. */
-export function CategoryManager() {
-  const [open, setOpen] = useState(false);
+/** 내 카테고리 추가·이름 변경·삭제. 기본 카테고리는 여기서 바꾸지 않는다.
+ *  여는 버튼은 카테고리 필터 안에 있다(FilterBar의 "카테고리 관리"). */
+export function CategoryManager({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { list } = useCustomCategories();
   const create = useCreateCategory();
   const rename = useRenameCategory();
@@ -28,13 +28,7 @@ export function CategoryManager() {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
 
-  if (!open) {
-    return (
-      <Button variant="text" onClick={() => setOpen(true)} className="mt-3 ml-2">
-        카테고리 관리
-      </Button>
-    );
-  }
+  if (!open) return null;
 
   function resetErrors() {
     create.reset();
@@ -61,11 +55,11 @@ export function CategoryManager() {
   return (
     <section
       aria-label="카테고리 관리"
-      className="mt-3 border border-line rounded p-3 space-y-3"
+      className="mb-4 border border-line rounded p-3 space-y-3"
     >
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm text-label-strong">내 카테고리</h3>
-        <Button variant="text" size="xs" onClick={() => setOpen(false)}>닫기</Button>
+        <Button variant="text" size="xs" onClick={onClose}>닫기</Button>
       </div>
       <p className="text-xs text-label-alt">
         추가한 카테고리는 거래의 카테고리 칩·필터·예산·대시보드에서 기본 카테고리처럼 쓸 수 있습니다.
