@@ -7,6 +7,7 @@ import pytest
 from app.parsers import (
     SOURCE_TYPE_HANA_BANK_XLSX,
     SOURCE_TYPE_SAMSUNG_XLSX,
+    SOURCE_TYPE_WOORI_USAGE_XLSX,
     SOURCE_TYPE_WOORI_XLSX,
     ParseError,
     detect,
@@ -26,6 +27,15 @@ def test_detect_woori_xlsx():
     data = (FIXTURES / "woori-card-fixture.xlsx").read_bytes()
     source_type, parser = detect(data)
     assert source_type == SOURCE_TYPE_WOORI_XLSX
+    assert callable(parser)
+
+
+@pytest.mark.parametrize(
+    "fixture", ["woori-card-usage-fixture.xlsx", "woori-card-usage-overseas-fixture.xlsx"]
+)
+def test_detect_woori_usage_xlsx(fixture):
+    source_type, parser = detect((FIXTURES / fixture).read_bytes())
+    assert source_type == SOURCE_TYPE_WOORI_USAGE_XLSX
     assert callable(parser)
 
 

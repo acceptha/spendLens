@@ -17,6 +17,7 @@ class ParseError(Exception):
 
 SOURCE_TYPE_SAMSUNG_XLSX = "samsung_card_xlsx"
 SOURCE_TYPE_WOORI_XLSX = "woori_card_xlsx"
+SOURCE_TYPE_WOORI_USAGE_XLSX = "woori_card_usage_xlsx"
 SOURCE_TYPE_HANA_BANK_XLSX = "hana_bank_xlsx"
 
 
@@ -29,6 +30,8 @@ from app.parsers.samsung_card import detect as _detect_samsung  # noqa: E402
 from app.parsers.samsung_card import parse_workbook as _samsung_parse  # noqa: E402
 from app.parsers.woori_card import detect as _detect_woori  # noqa: E402
 from app.parsers.woori_card import parse_workbook as _woori_parse  # noqa: E402
+from app.parsers.woori_card_usage import detect as _detect_woori_usage  # noqa: E402
+from app.parsers.woori_card_usage import parse_workbook as _woori_usage_parse  # noqa: E402
 
 ParserFn = Callable[[bytes], ParseResult]
 
@@ -49,6 +52,7 @@ def _check_uncompressed_size(file_bytes: bytes) -> None:
 _REGISTRY: list[tuple[str, Callable[[openpyxl.Workbook], bool], ParserFn]] = [
     (SOURCE_TYPE_SAMSUNG_XLSX, _detect_samsung, _samsung_parse),
     (SOURCE_TYPE_WOORI_XLSX, _detect_woori, _woori_parse),
+    (SOURCE_TYPE_WOORI_USAGE_XLSX, _detect_woori_usage, _woori_usage_parse),
     (SOURCE_TYPE_HANA_BANK_XLSX, _detect_hana_bank, _hana_bank_parse),
 ]
 
