@@ -28,13 +28,13 @@ export function CategoryManager() {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
 
-  if (!open) {
-    return (
-      <Button variant="text" onClick={() => setOpen(true)} className="mt-3 ml-2">
-        카테고리 관리
-      </Button>
-    );
-  }
+  // 버튼은 부모(제목 줄)의 가로 배치에 그대로 놓이고, 패널은 그 아래 한 줄을 다 쓴다.
+  const toggle = (
+    <Button variant="text" type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      카테고리 관리
+    </Button>
+  );
+  if (!open) return toggle;
 
   function resetErrors() {
     create.reset();
@@ -59,9 +59,11 @@ export function CategoryManager() {
   const error = create.error ?? rename.error ?? remove.error;
 
   return (
+    <>
+    {toggle}
     <section
       aria-label="카테고리 관리"
-      className="mt-3 border border-line rounded p-3 space-y-3"
+      className="order-last w-full border border-line rounded p-3 space-y-3"
     >
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm text-label-strong">내 카테고리</h3>
@@ -150,5 +152,6 @@ export function CategoryManager() {
       </form>
       {error && <ErrorText>{errorMessage(error)}</ErrorText>}
     </section>
+    </>
   );
 }

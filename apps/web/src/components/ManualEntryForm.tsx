@@ -36,17 +36,19 @@ export function ManualEntryForm() {
   const amountNum = Number(amount.replace(/[^0-9]/g, ""));
   const canSubmit = amountNum > 0 && merchant.trim().length > 0 && !create.isPending;
 
-  if (!open) {
-    return (
-      <Button variant="text" onClick={() => setOpen(true)} className="mt-3">
-        + 직접 입력
-      </Button>
-    );
-  }
+  // 버튼은 부모(제목 줄)의 가로 배치에 그대로 놓이고, 폼은 그 아래 한 줄을 다 쓴다.
+  const toggle = (
+    <Button variant="text" type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      + 직접 입력
+    </Button>
+  );
+  if (!open) return toggle;
 
   return (
+    <>
+    {toggle}
     <form
-      className="mt-3 border border-line rounded p-3 space-y-2"
+      className="order-last w-full border border-line rounded p-3 space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (!canSubmit) return;
@@ -90,5 +92,6 @@ export function ManualEntryForm() {
       {create.isSuccess && <p role="status" className="text-sm text-positive">추가됨</p>}
       {create.isError && <ErrorText>{errorMessage(create.error)}</ErrorText>}
     </form>
+    </>
   );
 }

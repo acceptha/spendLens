@@ -213,8 +213,8 @@ describe("AppPage", () => {
     postMock.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
 
-    fireEvent.drop(screen.getByText(/드래그하거나 클릭/), {
-      dataTransfer: { files: [new File(["x"], "samsung.xlsx")] },
+    fireEvent.change(screen.getByLabelText("명세서 파일"), {
+      target: { files: [new File(["x"], "samsung.xlsx")] },
     });
     expect(await screen.findByRole("progressbar", { name: "업로드 진행" })).toBeInTheDocument();
     expect(screen.getByText("samsung.xlsx")).toBeInTheDocument();
@@ -232,11 +232,44 @@ describe("AppPage", () => {
     });
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
 
-    fireEvent.drop(screen.getByText(/드래그하거나 클릭/), {
-      dataTransfer: { files: [new File(["x"], "etc.xlsx")] },
+    fireEvent.change(screen.getByLabelText("명세서 파일"), {
+      target: { files: [new File(["x"], "etc.xlsx")] },
     });
     const toast = await screen.findByRole("alert");
     expect(toast).toHaveTextContent("실패");
     expect(toast).toHaveTextContent("지원하지 않는 명세서 형식입니다");
+  });
+
+  it("keeps upload, manual entry and category management as buttons in the header", async () => {
+    renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: "명세서 업로드" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ 직접 입력" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "카테고리 관리" })).toBeInTheDocument();
+  });
+
+  it("shows the big upload box only when there are no transactions at all", async () => {
+    renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
+    expect(await screen.findByText("아직 거래가 없습니다.")).toBeInTheDocument();
+    expect(screen.getByText(/드래그하거나 클릭/)).toBeInTheDocument();
+  });
+
+  it("says nothing matched instead of the upload box when a filter is on", async () => {
+    renderWithClient(
+      <MemoryRouter initialEntries={["/app?category=coffee"]}><AppPage /></MemoryRouter>,
+    );
+    expect(await screen.findByText("조건에 맞는 거래가 없습니다.")).toBeInTheDocument();
+    expect(screen.queryByText("아직 거래가 없습니다.")).not.toBeInTheDocument();
+  });
+
+  it("uploads a file dropped anywhere on the page", async () => {
+    postMock.mockResolvedValue({ data: { uploaded: 2, skipped: 0 } });
+    renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
+    const file = new File(["x"], "woori.xlsx");
+    fireEvent.dragEnter(window, { dataTransfer: { types: ["Files"], files: [file] } });
+    expect(await screen.findByText("여기에 놓으면 업로드합니다")).toBeInTheDocument();
+    fireEvent.drop(window, { dataTransfer: { types: ["Files"], files: [file] } });
+    expect(await screen.findByRole("status")).toHaveTextContent("완료");
+    expect(screen.queryByText("여기에 놓으면 업로드합니다")).not.toBeInTheDocument();
+    expect(postMock).toHaveBeenCalledTimes(1);
   });
 });
