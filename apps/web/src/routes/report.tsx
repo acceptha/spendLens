@@ -38,28 +38,31 @@ function ChangeList({ items, tone }: { items: ReportCategoryChange[]; tone: stri
   );
 }
 
+function SummaryCard({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="border border-line rounded-lg p-4">
+      <div className="text-xs text-label-alt">{label}</div>
+      <div className="mt-1 text-xl font-semibold whitespace-nowrap">{value}</div>
+      {note && <div className="mt-1 text-xs text-label-alt">{note}</div>}
+    </div>
+  );
+}
+
 function Summary({ s }: { s: NonNullable<MonthlyReport["summary"]> }) {
   const diff = s.spent_diff_pct;
   return (
-    <div className="border border-line rounded-lg p-4 flex flex-wrap items-baseline gap-x-6 gap-y-2">
-      <div>
-        <div className="text-xs text-label-alt">지출</div>
-        <div className="text-2xl font-semibold">{formatWon(s.spent)}</div>
-        {diff !== null && (
-          <div className="text-xs text-label-alt">{`전월 대비 ${diff > 0 ? "+" : ""}${Math.round(diff)}%`}</div>
-        )}
-      </div>
-      <div>
-        <div className="text-xs text-label-alt">수입</div>
-        <div className="text-lg">{formatWon(s.income)}</div>
-      </div>
-      <div>
-        <div className="text-xs text-label-alt">순저축</div>
-        <div className="text-lg">{formatWon(s.net_savings)}</div>
-        {s.savings_rate !== null && (
-          <div className="text-xs text-label-alt">{`저축률 ${Math.round(s.savings_rate)}%`}</div>
-        )}
-      </div>
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <SummaryCard
+        label="지출"
+        value={formatWon(s.spent)}
+        note={diff !== null ? `전월 대비 ${diff > 0 ? "+" : ""}${Math.round(diff)}%` : undefined}
+      />
+      <SummaryCard label="수입" value={formatWon(s.income)} />
+      <SummaryCard
+        label="순저축"
+        value={formatWon(s.net_savings)}
+        note={s.savings_rate !== null ? `저축률 ${Math.round(s.savings_rate)}%` : undefined}
+      />
     </div>
   );
 }
