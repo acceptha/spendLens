@@ -195,6 +195,15 @@ export async function fetchCashflowByMonth(lastN: number = 6): Promise<CashflowB
   const { data } = await api.get<CashflowBucket[]>(`/dashboard/cashflow-by-month?last_n=${lastN}`);
   return data;
 }
+/** 카테고리별 월 지출 추이. amounts는 months와 같은 순서·길이. 합이 큰 카테고리가 먼저. */
+export type CategoryTrend = {
+  months: string[];
+  categories: { category: string; amounts: string[]; total: string }[];
+};
+export async function fetchCategoryTrend(lastN: number = 6): Promise<CategoryTrend> {
+  const { data } = await api.get<CategoryTrend>(`/dashboard/category-trend?last_n=${lastN}`);
+  return data;
+}
 export async function fetchByEssential(month: string): Promise<EssentialBucket[]> {
   const { data } = await api.get<EssentialBucket[]>(`/dashboard/by-essential?month=${month}`);
   return data;

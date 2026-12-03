@@ -36,6 +36,17 @@ class CashflowBucket(BaseModel):
     income: Decimal
 
 
+class CategoryTrendSeries(BaseModel):
+    category: str
+    amounts: list[Decimal]  # months와 같은 순서·길이
+    total: Decimal
+
+
+class CategoryTrendResponse(BaseModel):
+    months: list[str]
+    categories: list[CategoryTrendSeries]
+
+
 class DayBucket(BaseModel):
     date: date
     expense: Decimal
@@ -112,6 +123,20 @@ async def get_cashflow_by_month(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="INVALID_LAST_N") from exc
     return [CashflowBucket(**r) for r in rows]
+
+
+@router.get("/category-trend", response_model=CategoryTrendResponse,
+            summary="카테고리별 월 지출 추이")
+async def get_category_trend(
+    last_n: int = 6,
+    user_id: UUID = Depends(current_user_id),  # noqa: B008
+) -> CategoryTrendResponse:
+    try:
+        async with acquire() as conn:
+            data = await service.category_trend(conn, user_id, last_n)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="INVALID_LAST_N") from exc
+    return CategoryTrendResponse(**data)
 
 
 @router.get("/by-payment-method", response_model=list[PaymentMethodBucket],
