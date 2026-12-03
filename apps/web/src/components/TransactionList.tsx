@@ -3,7 +3,7 @@ import { CategoryChip } from "./CategoryChip";
 import { EssentialToggle } from "./EssentialToggle";
 import { PaymentChip } from "./PaymentChip";
 import { categoryLabel } from "../lib/categories";
-import { groupByDay, isIncome, type DayGroup } from "../lib/dayGroups";
+import { groupByMonth, isIncome, type MonthGroup } from "../lib/monthGroups";
 import type { PaymentNames } from "../lib/paymentMethods";
 
 // W3: TransactionRow는 lib/api.ts의 단일 타입 — 여기선 re-export로 backward-compat
@@ -20,88 +20,110 @@ type Props = {
     names: PaymentNames;
     onChange: (id: string, method: string | null) => void;
   };
-  /** 날짜별로 묶고 날짜 헤더(그날 수입·지출 합)를 보여준다. 기본 true.
-   *  이미 하루치만 보여주는 곳(달력)은 false. */
-  dayHeaders?: boolean;
-  /** 목록이 중간에 잘렸다(뒤에 더 있음) — 마지막 날짜는 일부만 왔을 수 있어 합계를 숨긴다. */
+  /** 월별 카드로 나누고 헤더(그 달 수입·지출 합)를 보여준다. 기본 true.
+   *  이미 하루치만 보여주는 곳(달력)은 false — 표 하나만 그린다. */
+  monthHeaders?: boolean;
+  /** 목록이 중간에 잘렸다(뒤에 더 있음) — 마지막 달은 일부만 왔을 수 있어 합계를 숨긴다. */
   truncated?: boolean;
 };
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
-function weekday(date: string): string {
+/** "2026-12-03" → "3 (목)" */
+function dayLabel(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
-  return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${d} (${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`;
+}
+
+function monthTitle(month: string): string {
+  return `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`;
 }
 
 function won(n: number): string {
   return `${n.toLocaleString()}원`;
 }
 
-function DayHeader({ group, partial }: { group: DayGroup; partial: boolean }) {
-  const [y, m, d] = group.date.split("-");
+function MonthHeader({ group, partial }: { group: MonthGroup; partial: boolean }) {
   return (
-    <div className="flex items-center gap-3 px-3 py-2 rounded-t-lg bg-surface-raised border-b border-line">
-      <span className="text-2xl font-semibold tabular-nums text-label-strong">{Number(d)}</span>
-      <span className="flex flex-col items-start gap-0.5">
-        <span className="text-xs text-label-alt tabular-nums">{`${y}.${m}`}</span>
-        <span className="text-xs px-1.5 rounded bg-surface-hover text-label-neutral">
-          {`${weekday(group.date)}요일`}
-        </span>
-      </span>
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-3 rounded-t-lg bg-surface-raised border-b border-line">
+      <h3 className="text-lg font-semibold text-label-strong">{monthTitle(group.month)}</h3>
       {partial ? (
         <span className="ml-auto text-xs text-label-alt">더 보기에 이어짐</span>
       ) : (
         <span className="ml-auto flex flex-wrap justify-end gap-x-4 text-sm tabular-nums whitespace-nowrap">
           {group.income > 0 && (
-            <span className="text-primary-label">
-              <span className="sr-only">수입 </span>{`+${won(group.income)}`}
-            </span>
+            <span className="text-primary-label">{`수입 +${won(group.income)}`}</span>
           )}
-          <span className="text-label-strong">
-            <span className="sr-only">지출 </span>{won(group.expense)}
-          </span>
+          <span className="text-label-strong">{`지출 ${won(group.expense)}`}</span>
         </span>
       )}
     </div>
   );
 }
 
+// 좁은 화면에서는 표의 한 줄을 격자로 접는다(1단: 날짜·가맹점·금액, 2단: 카테고리·삭제, 3단: 결제수단).
+// sm 이상에서는 보통의 표. display를 바꾸면 표 의미가 사라지는 브라우저가 있어 role을 직접 준다.
+const ROW_CLS =
+  "grid grid-cols-[3.5rem_1fr_auto] gap-x-2 gap-y-1 px-3 py-3 border-t border-line first:border-t-0 "
+  + "sm:table-row sm:p-0";
+const CELL_CLS = "sm:table-cell sm:px-3 sm:py-2.5 sm:align-top sm:border-t sm:border-line";
+const TH_CLS = "px-3 py-2 text-left font-normal";
+
 export function TransactionList({
   items, onCategoryChange, onEssentialChange, onDelete, payment,
-  dayHeaders = true, truncated = false,
+  monthHeaders = true, truncated = false,
 }: Props) {
-  const groups = groupByDay(items);
-
-  function row(t: TransactionRow) {
+  function row(t: TransactionRow, prev: TransactionRow | undefined) {
     const income = isIncome(t);
     const amount = Number(t.amount);
+    const newDay = !prev || prev.txn_date !== t.txn_date;
     return (
-      <li key={t.id} className="px-3 py-3">
-        <div className="flex justify-between items-start gap-3">
-          <span className="min-w-0 break-words">
-            {t.merchant_raw}
-            {t.is_canceled && <span className="ml-2 text-negative text-xs">[취소]</span>}
-            {t.source_type === "manual" && (
-              <span className="ml-2 text-xs px-1.5 rounded bg-surface-hover text-label-neutral">직접 입력</span>
+      <tr key={t.id} role="row" className={ROW_CLS}>
+        <td role="cell" className={`${CELL_CLS} col-start-1 row-start-1 whitespace-nowrap tabular-nums`}>
+          {/* 넓은 화면: 날짜 옆에 시각. 날짜 자리는 폭을 고정해 날짜가 생략된 줄도 시각이 같은 위치에 온다. */}
+          <span className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+            <span className="sm:inline-block sm:w-12 sm:shrink-0">
+              {newDay ? (
+                <span className="text-label-strong">{dayLabel(t.txn_date)}</span>
+              ) : (
+                <span className="sr-only">{dayLabel(t.txn_date)}</span>
+              )}
+            </span>
+            {t.txn_time && (
+              <span className="text-xs text-label-alt">{t.txn_time.slice(0, 5)}</span>
             )}
           </span>
-          <span
-            className={`tabular-nums whitespace-nowrap shrink-0 ${income ? "text-primary-label" : ""}`}
-          >
-            {income ? `+${won(-amount)}` : won(amount)}
-          </span>
-        </div>
-        <div className="text-xs text-label-alt mt-1 flex flex-wrap items-center gap-2">
-          {onCategoryChange ? (
-            <CategoryChip
-              effective={t.effective_category}
-              isOverridden={t.user_category_override !== null}
-              onChange={(newCat) => onCategoryChange(t.id, newCat)}
-            />
-          ) : (
-            <span>[{categoryLabel(t.effective_category ?? t.category)}]</span>
+        </td>
+        <td role="cell" className={`${CELL_CLS} col-start-2 row-start-1 min-w-0 break-words`}>
+          {t.merchant_raw}
+          {t.is_canceled && <span className="ml-2 text-negative text-xs">[취소]</span>}
+          {t.source_type === "manual" && (
+            <span className="ml-2 text-xs px-1.5 rounded bg-surface-hover text-label-neutral whitespace-nowrap">
+              직접 입력
+            </span>
           )}
+        </td>
+        <td role="cell" className={`${CELL_CLS} col-start-2 row-start-2 text-xs text-label-alt`}>
+          <span className="flex flex-wrap items-center gap-2">
+            {onCategoryChange ? (
+              <CategoryChip
+                effective={t.effective_category}
+                isOverridden={t.user_category_override !== null}
+                onChange={(newCat) => onCategoryChange(t.id, newCat)}
+              />
+            ) : (
+              <span>[{categoryLabel(t.effective_category ?? t.category)}]</span>
+            )}
+            {onEssentialChange && (
+              <EssentialToggle
+                override={t.essential_override ?? null}
+                effective={t.effective_essential ?? false}
+                onChange={(ov) => onEssentialChange(t.id, ov)}
+              />
+            )}
+          </span>
+        </td>
+        <td role="cell" className={`${CELL_CLS} col-start-2 row-start-3 text-xs text-label-alt empty:hidden sm:empty:table-cell`}>
           {payment && t.payment_method ? (
             <PaymentChip
               method={t.payment_method}
@@ -111,52 +133,77 @@ export function TransactionList({
               onChange={(m) => payment.onChange(t.id, m)}
             />
           ) : (
-            t.card_last4 && <span>· ****-{t.card_last4}</span>
+            t.card_last4 && <span>****-{t.card_last4}</span>
           )}
-          {t.txn_time && <span className="tabular-nums">{t.txn_time.slice(0, 5)}</span>}
-          {onEssentialChange && (
-            <EssentialToggle
-              override={t.essential_override ?? null}
-              effective={t.effective_essential ?? false}
-              onChange={(ov) => onEssentialChange(t.id, ov)}
-            />
-          )}
-          {onDelete && (
+        </td>
+        <td
+          role="cell"
+          className={`${CELL_CLS} col-start-3 row-start-1 text-right tabular-nums whitespace-nowrap ${income ? "text-primary-label" : ""}`}
+        >
+          {income ? `+${won(-amount)}` : won(amount)}
+        </td>
+        {onDelete && (
+          <td role="cell" className={`${CELL_CLS} col-start-3 row-start-2 text-right text-xs sm:leading-5`}>
             <button
               onClick={() => {
                 if (window.confirm(`${t.txn_date} · ${t.merchant_raw} 거래를 삭제할까요?`)) onDelete(t.id);
               }}
-              className="ml-auto text-label-alt hover:text-negative"
+              className="text-label-alt hover:text-negative whitespace-nowrap"
               aria-label={`삭제: ${t.merchant_raw}`}
             >
               삭제
             </button>
-          )}
-        </div>
-      </li>
+          </td>
+        )}
+      </tr>
     );
   }
 
-  if (!dayHeaders) {
+  function table(rows: TransactionRow[], caption: string) {
+    return (
+      <table role="table" aria-label={caption} className="block sm:table sm:table-fixed w-full text-sm">
+        <thead role="rowgroup" className="hidden sm:table-header-group text-xs text-label-alt">
+          <tr role="row">
+            <th role="columnheader" scope="col" className={`${TH_CLS} w-28`}>날짜</th>
+            <th role="columnheader" scope="col" className={TH_CLS}>가맹점</th>
+            <th role="columnheader" scope="col" className={`${TH_CLS} ${onEssentialChange ? "w-[13.5rem]" : "w-28"}`}>카테고리</th>
+            <th role="columnheader" scope="col" className={`${TH_CLS} w-36`}>결제수단</th>
+            <th role="columnheader" scope="col" className={`${TH_CLS} w-28 text-right`}>금액</th>
+            {onDelete && (
+              <th role="columnheader" scope="col" className={`${TH_CLS} w-12`}>
+                <span className="sr-only">삭제</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody role="rowgroup" className="block sm:table-row-group">
+          {rows.map((t, i) => row(t, rows[i - 1]))}
+        </tbody>
+      </table>
+    );
+  }
+
+  if (!monthHeaders) {
     return (
       <div data-testid="txn-list">
         {items.length > 0 && (
-          <ul className="border border-line rounded-lg divide-y divide-line">{items.map(row)}</ul>
+          <div className="border border-line rounded-lg">{table(items, "거래 목록")}</div>
         )}
       </div>
     );
   }
 
+  const groups = groupByMonth(items);
   return (
     <div className="space-y-4" data-testid="txn-list">
       {groups.map((g, i) => (
         <section
-          key={g.date}
-          aria-label={`${g.date} ${weekday(g.date)}요일`}
+          key={g.month}
+          aria-label={monthTitle(g.month)}
           className="border border-line rounded-lg"
         >
-          <DayHeader group={g} partial={truncated && i === groups.length - 1} />
-          <ul className="divide-y divide-line">{g.items.map(row)}</ul>
+          <MonthHeader group={g} partial={truncated && i === groups.length - 1} />
+          {table(g.items, `${monthTitle(g.month)} 거래`)}
         </section>
       ))}
     </div>

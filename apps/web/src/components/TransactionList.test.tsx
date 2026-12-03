@@ -27,7 +27,7 @@ describe("TransactionList", () => {
     const items: Txn[] = [makeTxn({})];
     render(<TransactionList items={items} />);
     expect(screen.getByText(/스타벅스/)).toBeInTheDocument();
-    expect(screen.getAllByText(/9,500원/)).toHaveLength(2); // 날짜 헤더 합 + 행
+    expect(screen.getAllByText(/9,500원/)).toHaveLength(2); // 월 헤더 합 + 행
     expect(screen.getByText(/\[커피\]/)).toBeInTheDocument();  // no onCategoryChange → 텍스트 칩
   });
 
@@ -69,26 +69,45 @@ describe("TransactionList", () => {
     expect(screen.queryByRole("button", { name: /삭제/ })).toBeNull();
   });
 
-  it("groups transactions by day with a header per day", () => {
+  it("puts each month in its own card with a table of its transactions", () => {
     render(
       <TransactionList
         items={[
           makeTxn({ id: "a", txn_date: "2026-04-28", amount: "9500" }),
           makeTxn({ id: "b", txn_date: "2026-04-28", amount: "500", merchant_raw: "편의점" }),
-          makeTxn({ id: "c", txn_date: "2026-04-27", amount: "3000", merchant_raw: "버스" }),
+          makeTxn({ id: "c", txn_date: "2026-03-31", amount: "3000", merchant_raw: "버스" }),
         ]}
       />,
     );
-    const day28 = screen.getByRole("region", { name: "2026-04-28 화요일" });
-    expect(within(day28).getByText("28")).toBeInTheDocument();
-    expect(within(day28).getByText("2026.04")).toBeInTheDocument();
-    expect(within(day28).getByText("10,000원")).toBeInTheDocument(); // 그날 지출 합
-    expect(within(day28).getAllByRole("listitem")).toHaveLength(2);
-    const day27 = screen.getByRole("region", { name: "2026-04-27 월요일" });
-    expect(within(day27).getAllByRole("listitem")).toHaveLength(1);
+    const april = screen.getByRole("region", { name: "2026년 4월" });
+    expect(within(april).getByRole("heading", { name: "2026년 4월" })).toBeInTheDocument();
+    expect(within(april).getByText("지출 10,000원")).toBeInTheDocument(); // 그 달 지출 합
+    const table = within(april).getByRole("table", { name: "2026년 4월 거래" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent))
+      .toEqual(["날짜", "가맹점", "카테고리", "결제수단", "금액"]);
+    expect(within(table).getAllByRole("row")).toHaveLength(3); // 머리글 + 2건
+    const march = screen.getByRole("region", { name: "2026년 3월" });
+    expect(within(march).getByText("지출 3,000원")).toBeInTheDocument();
+    expect(within(march).getAllByRole("row")).toHaveLength(2);
   });
 
-  it("nets cancellations and leaves transfers out of the day total", () => {
+  it("writes the date only on the first row of each day", () => {
+    render(
+      <TransactionList
+        items={[
+          makeTxn({ id: "a", txn_date: "2026-04-28" }),
+          makeTxn({ id: "b", txn_date: "2026-04-28", merchant_raw: "편의점" }),
+          makeTxn({ id: "c", txn_date: "2026-04-27", merchant_raw: "버스" }),
+        ]}
+      />,
+    );
+    const shown = screen.getAllByText("28 (화)");
+    expect(shown).toHaveLength(2);
+    expect(shown.filter((el) => !el.classList.contains("sr-only"))).toHaveLength(1);
+    expect(screen.getByText("27 (월)")).not.toHaveClass("sr-only");
+  });
+
+  it("nets cancellations and leaves transfers and savings out of the month total", () => {
     render(
       <TransactionList
         items={[
@@ -100,36 +119,44 @@ describe("TransactionList", () => {
         ]}
       />,
     );
-    const day = screen.getByRole("region", { name: "2026-04-28 화요일" });
-    expect(within(day).getByText("15,000원")).toBeInTheDocument();
-    // 헤더 수입 합(이체 제외)과 월급 행, 두 곳에 같은 값이 보인다.
-    expect(within(day).getAllByText("+3,000,000원")).toHaveLength(2);
-    expect(within(day).getByText("-5,000원")).toBeInTheDocument();
-    expect(within(day).getByText("+70,000원")).toBeInTheDocument();
+    const month = screen.getByRole("region", { name: "2026년 4월" });
+    expect(within(month).getByText("지출 15,000원")).toBeInTheDocument();
+    expect(within(month).getByText("수입 +3,000,000원")).toBeInTheDocument(); // 이체 제외
+    expect(within(month).getByText("+3,000,000원")).toBeInTheDocument(); // 월급 행
+    expect(within(month).getByText("-5,000원")).toBeInTheDocument();
+    expect(within(month).getByText("+70,000원")).toBeInTheDocument();
   });
 
-  it("hides the total of the last day when the list is truncated", () => {
+  it("hides the total of the last month when the list is truncated", () => {
     render(
       <TransactionList
         truncated
         items={[
           makeTxn({ id: "a", txn_date: "2026-04-28", amount: "9500" }),
-          makeTxn({ id: "c", txn_date: "2026-04-27", amount: "3000", merchant_raw: "버스" }),
+          makeTxn({ id: "c", txn_date: "2026-03-31", amount: "3000", merchant_raw: "버스" }),
         ]}
       />,
     );
-    const last = screen.getByRole("region", { name: "2026-04-27 월요일" });
+    const last = screen.getByRole("region", { name: "2026년 3월" });
     expect(within(last).getByText("더 보기에 이어짐")).toBeInTheDocument();
-    expect(within(last).getAllByText("3,000원")).toHaveLength(1); // 행 금액만
-    const first = screen.getByRole("region", { name: "2026-04-28 화요일" });
-    expect(within(first).getAllByText("9,500원")).toHaveLength(2);
+    expect(within(last).queryByText(/^지출 /)).toBeNull();
+    const first = screen.getByRole("region", { name: "2026년 4월" });
+    expect(within(first).getByText("지출 9,500원")).toBeInTheDocument();
   });
 
-  it("renders a flat list without day headers when dayHeaders is false", () => {
-    render(<TransactionList dayHeaders={false} items={[makeTxn({ txn_time: "15:11:00" })]} />);
+  it("renders one table without month cards when monthHeaders is false", () => {
+    render(<TransactionList monthHeaders={false} items={[makeTxn({ txn_time: "15:11:00" })]} />);
     expect(screen.queryByRole("region")).toBeNull();
-    expect(screen.getAllByText("9,500원")).toHaveLength(1);
+    expect(screen.queryByText(/^지출 /)).toBeNull();
+    expect(screen.getByRole("table", { name: "거래 목록" })).toBeInTheDocument();
     expect(screen.getByText("15:11")).toBeInTheDocument();
+  });
+
+  it("adds a delete column only when onDelete is given", () => {
+    const { rerender } = render(<TransactionList items={[makeTxn({})]} />);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+    rerender(<TransactionList items={[makeTxn({})]} onDelete={() => {}} />);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(6);
   });
 
   it("marks manually entered transactions", () => {
