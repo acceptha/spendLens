@@ -54,18 +54,18 @@ class UploadResponse(BaseModel):
 
 from typing import Literal  # noqa: E402
 
-# 19 categories — keep in sync with app.categorization.rulebook.CATEGORIES
-CategoryLiteral = Literal[
-    "coffee", "lunch", "dinner", "snack_late",
-    "groceries", "transport", "telecom",
-    "subscription", "entertainment", "health",
-    "shopping", "utilities", "etc", "unknown",
-    "savings", "insurance", "income", "transfer", "housing",
-]
+from app.categories.service import validate_category_format  # noqa: E402
 
 
 class TransactionPatchRequest(BaseModel):
-    category: CategoryLiteral
+    # 기본 카테고리 또는 추가 카테고리 키('custom:…'). 모양만 여기서 보고,
+    # 추가 카테고리가 본인 것인지는 라우터가 확인한다(INVALID_CATEGORY).
+    category: str
+
+    @field_validator("category")
+    @classmethod
+    def _category_format(cls, v: str) -> str:
+        return validate_category_format(v)
 
 
 class TransactionPatchResponse(BaseModel):
@@ -123,7 +123,12 @@ class ManualTransactionRequest(BaseModel):
     amount: int = Field(..., ge=1, lt=100_000_000)
     merchant: str
     # 생략 시: 지출은 업로드와 같은 자동 분류(수정 학습 → 룰북 → LLM), 수입은 income
-    category: CategoryLiteral | None = None
+    category: str | None = None
+
+    @field_validator("category")
+    @classmethod
+    def _category_format(cls, v: str | None) -> str | None:
+        return None if v is None else validate_category_format(v)
     # 생략 시 미지정('unknown')
     payment_method: str | None = None
 

@@ -8,6 +8,7 @@ from uuid import UUID
 
 import asyncpg
 
+from app.categories.service import category_names
 from app.categorization import budget
 from app.dashboard import service as dash
 from app.insights import llm, rules
@@ -45,6 +46,8 @@ async def _collect_aggregates(conn: asyncpg.Connection, user_id: UUID, month: st
         "month": month,
         "summary": summary,
         "by_category": by_category,
+        # 추가 카테고리 키('custom:…') → 사용자가 붙인 이름
+        "category_names": await category_names(conn, user_id),
         "top_merchants": top_merchants,
         "by_essential": by_essential,
     }

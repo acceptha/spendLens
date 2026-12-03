@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, LineChart, Title } from "@tremor/react";
 import { categoryLabel } from "../lib/categories";
 import { formatWon } from "../lib/format";
-import { useCategoryTrend } from "../lib/queries";
+import { useCategoryTrend, useCustomCategories } from "../lib/queries";
 
 // 데이터 표현 색(Tremor) — 카테고리 순서(합이 큰 순)대로 고정 배정해, 선택을 바꿔도 색이 유지된다.
 const COLORS = [
@@ -15,6 +15,7 @@ const MAX_SELECTED = 6;
 /** 대시보드: 카테고리를 골라 최근 몇 달의 월별 지출을 본다. */
 export function CategoryTrendCard({ lastN = 6 }: { lastN?: number }) {
   const query = useCategoryTrend(lastN);
+  const { names } = useCustomCategories();
   // 고르기 전엔 null → 합이 큰 상위 카테고리를 따른다(파생값).
   const [picked, setPicked] = useState<string[] | null>(null);
 
@@ -61,7 +62,7 @@ export function CategoryTrendCard({ lastN = 6 }: { lastN?: number }) {
                       : "border-line text-label-alt hover:border-line-emphasis hover:text-label-strong"
                   }`}
                 >
-                  {on ? "✓ " : ""}{categoryLabel(s.category)}
+                  {on ? "✓ " : ""}{categoryLabel(s.category, names)}
                 </button>
               );
             })}
@@ -75,11 +76,11 @@ export function CategoryTrendCard({ lastN = 6 }: { lastN?: number }) {
                 data={months.map((m, i) => ({
                   month: m,
                   ...Object.fromEntries(
-                    shown.map((s) => [categoryLabel(s.category), Number(s.amounts[i])]),
+                    shown.map((s) => [categoryLabel(s.category, names), Number(s.amounts[i])]),
                   ),
                 }))}
                 index="month"
-                categories={shown.map((s) => categoryLabel(s.category))}
+                categories={shown.map((s) => categoryLabel(s.category, names))}
                 colors={shown.map((s) => COLORS[series.indexOf(s) % COLORS.length])}
                 valueFormatter={formatWon}
                 yAxisWidth={88}
@@ -102,7 +103,7 @@ export function CategoryTrendCard({ lastN = 6 }: { lastN?: number }) {
                     {shown.map((s) => (
                       <tr key={s.category} className="border-t border-line">
                         <th scope="row" className="py-1.5 pr-3 text-left font-normal text-label-strong whitespace-nowrap">
-                          {categoryLabel(s.category)}
+                          {categoryLabel(s.category, names)}
                         </th>
                         {s.amounts.map((a, i) => (
                           <td key={months[i]} className="py-1.5 px-2 text-right text-label-neutral whitespace-nowrap">

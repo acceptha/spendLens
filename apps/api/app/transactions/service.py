@@ -116,7 +116,7 @@ async def update_category(
     """Set user_category_override for one transaction owned by user_id.
 
     Returns True if updated, False if not found or owned by a different user.
-    Caller must validate `category` is in CATEGORIES (TransactionPatchRequest does this).
+    Caller must validate `category` (categories.service.category_exists).
     """
     row = await conn.fetchrow(
         """

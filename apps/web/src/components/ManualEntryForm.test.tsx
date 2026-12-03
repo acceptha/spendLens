@@ -5,6 +5,7 @@ import { renderWithClient } from "../test/renderWithClient";
 const { createMock, methodsMock } = vi.hoisted(() => ({ createMock: vi.fn(), methodsMock: vi.fn() }));
 vi.mock("../lib/api", () => ({
   createTransaction: createMock, fetchPaymentMethods: methodsMock, api: {},
+  fetchCategories: vi.fn().mockResolvedValue([{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }]),
 }));
 vi.mock("../lib/month", () => ({ todayKST: () => "2026-10-20", currentMonthKST: () => "2026-10" }));
 
@@ -80,5 +81,16 @@ describe("ManualEntryForm", () => {
     fireEvent.change(screen.getByLabelText("내용"), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     expect(await screen.findByText("미래 날짜는 입력할 수 없습니다.")).toBeInTheDocument();
+  });
+
+  it("offers my custom categories and submits the chosen one", async () => {
+    open();
+    await screen.findByRole("option", { name: "반려동물" });
+    fireEvent.change(screen.getByLabelText("금액"), { target: { value: "30000" } });
+    fireEvent.change(screen.getByLabelText("내용"), { target: { value: "사료" } });
+    fireEvent.change(screen.getByLabelText("카테고리"), { target: { value: "custom:aaaaaaaaaaaa" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ merchant: "사료", category: "custom:aaaaaaaaaaaa" })));
   });
 });

@@ -1,0 +1,281 @@
+import datetime
+from uuid import uuid4
+
+import httpx
+from httpx import ASGITransport
+
+from app.categories import service
+from app.main import app
+
+
+async def _client():
+    return httpx.AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    )
+
+
+async def _signup(ac):
+    email = f"_cat-{uuid4()}@example.com"
+    r = await ac.post("/auth/signup", json={"email": email, "password": "abcd1234"})
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}, email
+
+
+async def _txn(pool, email, *, d="2026-03-05", amount=10000, merchant="펫샵", category="etc"):
+    async with pool.acquire() as conn:
+        u = await conn.fetchrow("SELECT id FROM users WHERE email=$1", email)
+        return str(await conn.fetchval(
+            "INSERT INTO transactions (user_id, source_type, txn_date, amount, merchant_raw, "
+            "merchant_normalized, category, dedup_hash, raw_row) "
+            "VALUES ($1,'test',$2,$3,$4,$4,$5,$6,'{}'::jsonb) RETURNING id",
+            u["id"], datetime.date.fromisoformat(d), amount, merchant, category, str(uuid4())))
+
+
+async def _add(ac, h, name="반려동물"):
+    r = await ac.post("/categories", headers=h, json={"name": name})
+    assert r.status_code == 201, r.text
+    return r.json()["key"]
+
+
+# --- 추가·목록·이름 변경 ---
+
+async def test_create_and_list_categories(test_db_pool):
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        r = await ac.post("/categories", headers=h, json={"name": "  반려동물  "})
+        key = r.json()["key"]
+        await _add(ac, h, "육아")
+        listed = (await ac.get("/categories", headers=h)).json()
+    assert r.status_code == 201
+    assert r.json()["name"] == "반려동물"  # 앞뒤 공백 제거
+    assert service.is_custom_key(key)
+    assert [c["name"] for c in listed] == ["반려동물", "육아"]
+
+
+async def test_categories_are_per_user(test_db_pool):
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        other, _ = await _signup(ac)
+        key = await _add(ac, h)
+        other_list = (await ac.get("/categories", headers=other)).json()
+        same_name = await ac.post("/categories", headers=other, json={"name": "반려동물"})
+        rename = await ac.patch(f"/categories/{key}", headers=other, json={"name": "x"})
+        delete = await ac.delete(f"/categories/{key}", headers=other)
+    assert other_list == []
+    assert same_name.status_code == 201  # 다른 사용자는 같은 이름을 쓸 수 있다
+    assert rename.status_code == 404
+    assert delete.status_code == 404
+
+
+async def test_create_rejects_duplicate_and_builtin_names(test_db_pool):
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        await _add(ac, h, "Pet")
+        dup = await ac.post("/categories", headers=h, json={"name": "pet"})  # 대소문자 무시
+        builtin = await ac.post("/categories", headers=h, json={"name": "커피"})
+    assert dup.status_code == 409
+    assert dup.json()["detail"] == "DUPLICATE_CATEGORY_NAME"
+    assert builtin.status_code == 409
+
+
+async def test_create_validates_name(test_db_pool):
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        empty = await ac.post("/categories", headers=h, json={"name": "   "})
+        long = await ac.post(
+            "/categories", headers=h, json={"name": "가" * (service.NAME_MAX_LENGTH + 1)})
+        ok = await ac.post(
+            "/categories", headers=h, json={"name": "가" * service.NAME_MAX_LENGTH})
+    assert empty.status_code == 422
+    assert long.status_code == 422
+    assert ok.status_code == 201
+
+
+async def test_create_stops_at_limit(test_db_pool, monkeypatch):
+    monkeypatch.setattr(service, "MAX_PER_USER", 2)
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        await _add(ac, h, "a")
+        await _add(ac, h, "b")
+        r = await ac.post("/categories", headers=h, json={"name": "c"})
+    assert r.status_code == 400
+    assert r.json()["detail"] == {"error": "CATEGORY_LIMIT_REACHED", "limit": 2}
+
+
+async def test_rename_category(test_db_pool):
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        key = await _add(ac, h, "반려동물")
+        await _add(ac, h, "육아")
+        ok = await ac.patch(f"/categories/{key}", headers=h, json={"name": "강아지"})
+        same = await ac.patch(f"/categories/{key}", headers=h, json={"name": "강아지"})
+        dup = await ac.patch(f"/categories/{key}", headers=h, json={"name": "육아"})
+        builtin = await ac.patch(f"/categories/{key}", headers=h, json={"name": "쇼핑"})
+        missing = await ac.patch(
+            "/categories/custom:000000000000", headers=h, json={"name": "x"})
+        listed = (await ac.get("/categories", headers=h)).json()
+    assert ok.json() == {"key": key, "name": "강아지"}
+    assert same.status_code == 200  # 자기 이름 그대로는 중복이 아니다
+    assert dup.status_code == 409
+    assert builtin.status_code == 409
+    assert missing.status_code == 404
+    assert [c["name"] for c in listed] == ["강아지", "육아"]
+
+
+async def test_categories_require_auth(test_db_pool):
+    async with await _client() as ac:
+        assert (await ac.get("/categories")).status_code == 401
+        assert (await ac.post("/categories", json={"name": "x"})).status_code == 401
+
+
+# --- 거래에 지정 ---
+
+async def test_assign_custom_category_to_transaction(test_db_pool):
+    async with await _client() as ac:
+        h, email = await _signup(ac)
+        key = await _add(ac, h)
+        txn = await _txn(test_db_pool, email)
+        r = await ac.patch(f"/transactions/{txn}", headers=h, json={"category": key})
+        rows = (await ac.get(f"/transactions?category={key}", headers=h)).json()
+        cats = (await ac.get("/dashboard/by-category?month=2026-03", headers=h)).json()
+        summary = (await ac.get("/dashboard/summary?month=2026-03", headers=h)).json()
+        trend = (await ac.get("/dashboard/category-trend", headers=h)).json()
+        ess = (await ac.get("/dashboard/by-essential?month=2026-03", headers=h)).json()
+    assert r.status_code == 200, r.text
+    assert [(t["id"], t["effective_category"]) for t in rows] == [(txn, key)]
+    assert rows[0]["effective_essential"] is False  # 추가 카테고리 기본값은 '선택'
+    assert [(c["category"], float(c["amount"])) for c in cats] == [(key, 10000)]
+    assert float(summary["total_amount"]) == 10000  # 지출에 포함
+    assert [c["category"] for c in trend["categories"]] == [key]
+    assert [(e["essential"], float(e["amount"])) for e in ess if float(e["amount"])] == [
+        (False, 10000)]
+
+
+async def test_assign_rejects_unknown_or_foreign_custom_category(test_db_pool):
+    async with await _client() as ac:
+        h, email = await _signup(ac)
+        other, _ = await _signup(ac)
+        foreign = await _add(ac, other)
+        txn = await _txn(test_db_pool, email)
+        r1 = await ac.patch(f"/transactions/{txn}", headers=h, json={"category": foreign})
+        r2 = await ac.patch(
+            f"/transactions/{txn}", headers=h, json={"category": "custom:000000000000"})
+        r3 = await ac.patch(f"/transactions/{txn}", headers=h, json={"category": "custom:zz"})
+    assert r1.status_code == 400 and r1.json()["detail"] == "INVALID_CATEGORY"
+    assert r2.status_code == 400
+    assert r3.status_code == 422  # 키 모양이 아님
+
+
+async def test_manual_entry_with_custom_category(test_db_pool):
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        other, _ = await _signup(ac)
+        key = await _add(ac, h)
+        foreign = await _add(ac, other)
+        body = {"kind": "expense", "txn_date": "2026-03-05", "amount": 5000, "merchant": "사료"}
+        ok = await ac.post("/transactions", headers=h, json={**body, "category": key})
+        bad = await ac.post("/transactions", headers=h, json={**body, "category": foreign})
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["effective_category"] == key
+    assert bad.status_code == 400 and bad.json()["detail"] == "INVALID_CATEGORY"
+
+
+async def test_apply_custom_category_to_same_merchant(test_db_pool):
+    async with await _client() as ac:
+        h, email = await _signup(ac)
+        key = await _add(ac, h)
+        first = await _txn(test_db_pool, email, d="2026-03-05")
+        await _txn(test_db_pool, email, d="2026-03-06")
+        await _txn(test_db_pool, email, d="2026-03-07")
+        patched = await ac.patch(f"/transactions/{first}", headers=h, json={"category": key})
+        applied = await ac.post(f"/transactions/{first}/apply-to-merchant", headers=h)
+        rows = (await ac.get(f"/transactions?category={key}", headers=h)).json()
+    assert patched.json()["same_merchant_pending"] == 2
+    assert applied.json() == {"updated": 2}
+    assert len(rows) == 3
+
+
+# --- 예산 ---
+
+async def test_budget_on_custom_category(test_db_pool, monkeypatch):
+    from app.budgets import service as budgets
+    monkeypatch.setattr(budgets, "today_kst", lambda: datetime.date(2026, 3, 31))
+    async with await _client() as ac:
+        h, email = await _signup(ac)
+        other, _ = await _signup(ac)
+        key = await _add(ac, h)
+        foreign = await _add(ac, other)
+        txn = await _txn(test_db_pool, email, amount=30000)
+        await ac.patch(f"/transactions/{txn}", headers=h, json={"category": key})
+        ok = await ac.put("/budgets", headers=h, json={"category": key, "amount": 100000})
+        bad = await ac.put("/budgets", headers=h, json={"category": foreign, "amount": 1})
+        status = (await ac.get("/budgets/status?month=2026-03", headers=h)).json()
+    assert ok.status_code == 204, ok.text
+    assert bad.status_code == 400
+    assert [(i["category"], float(i["budget"]), float(i["spent"])) for i in status["items"]] == [
+        (key, 100000, 30000)]
+
+
+# --- 삭제 ---
+
+async def test_delete_reverts_transactions_and_removes_budget(test_db_pool, monkeypatch):
+    from app.budgets import service as budgets
+    monkeypatch.setattr(budgets, "today_kst", lambda: datetime.date(2026, 3, 31))
+    async with await _client() as ac:
+        h, email = await _signup(ac)
+        key = await _add(ac, h)
+        keep = await _add(ac, h, "육아")
+        overridden = await _txn(test_db_pool, email, category="shopping")
+        await ac.patch(f"/transactions/{overridden}", headers=h, json={"category": key})
+        manual = (await ac.post("/transactions", headers=h, json={
+            "kind": "expense", "txn_date": "2026-03-06", "amount": 5000, "merchant": "사료",
+            "category": key})).json()["id"]
+        kept = await _txn(test_db_pool, email, d="2026-03-07", merchant="키즈카페")
+        await ac.patch(f"/transactions/{kept}", headers=h, json={"category": keep})
+        await ac.put("/budgets", headers=h, json={"category": key, "amount": 100000})
+        await ac.put("/budgets", headers=h, json={"category": keep, "amount": 50000})
+
+        r = await ac.delete(f"/categories/{key}", headers=h)
+        again = await ac.delete(f"/categories/{key}", headers=h)
+        rows = {t["id"]: t for t in (await ac.get("/transactions", headers=h)).json()}
+        listed = (await ac.get("/categories", headers=h)).json()
+        status = (await ac.get("/budgets/status?month=2026-03", headers=h)).json()
+        reuse = await ac.patch(f"/transactions/{kept}", headers=h, json={"category": key})
+    assert r.status_code == 204
+    assert again.status_code == 404
+    # 고쳐서 붙인 거래는 자동 분류값으로, 직접 입력하며 고른 거래는 미분류로.
+    assert rows[overridden]["effective_category"] == "shopping"
+    assert rows[overridden]["user_category_override"] is None
+    assert rows[manual]["effective_category"] == "unknown"
+    assert rows[kept]["effective_category"] == keep  # 다른 추가 카테고리는 그대로
+    assert [c["key"] for c in listed] == [keep]
+    assert [i["category"] for i in status["items"]] == [keep]
+    assert reuse.status_code == 400  # 지운 카테고리는 다시 지정할 수 없다
+
+
+async def test_delete_does_not_touch_other_users(test_db_pool):
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        other, other_email = await _signup(ac)
+        key = await _add(ac, h)
+        other_key = await _add(ac, other)
+        txn = await _txn(test_db_pool, other_email)
+        await ac.patch(f"/transactions/{txn}", headers=other, json={"category": other_key})
+        await ac.delete(f"/categories/{key}", headers=h)
+        rows = (await ac.get("/transactions", headers=other)).json()
+    assert rows[0]["effective_category"] == other_key
+
+
+# --- 인사이트 ---
+
+async def test_insight_uses_custom_category_name(test_db_pool):
+    async with await _client() as ac:
+        h, email = await _signup(ac)
+        key = await _add(ac, h)
+        txn = await _txn(test_db_pool, email, amount=90000)
+        await ac.patch(f"/transactions/{txn}", headers=h, json={"category": key})
+        r = await ac.post("/insights/generate", headers=h, json={"month": "2026-03"})
+    assert r.status_code == 200, r.text
+    titles = [x["title"] for x in r.json()["highlights"]]
+    assert "반려동물 최다 지출" in titles
+    assert not any("custom:" in t for t in titles)

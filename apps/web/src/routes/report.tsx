@@ -5,9 +5,9 @@ import { Button } from "../components/ui/Button";
 import { ErrorText } from "../components/ui/ErrorText";
 import { Select } from "../components/ui/Select";
 import type { MonthlyReport, ReportCategoryChange } from "../lib/api";
-import { categoryLabel } from "../lib/categories";
+import { categoryLabel, type CategoryNames } from "../lib/categories";
 import { formatWon } from "../lib/format";
-import { useGenerateInsight, useMonthlyReport } from "../lib/queries";
+import { useCustomCategories, useGenerateInsight, useMonthlyReport } from "../lib/queries";
 
 function monthTitle(month: string): string {
   return `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월 결산`;
@@ -27,12 +27,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function ChangeList({ items, tone }: { items: ReportCategoryChange[]; tone: string }) {
+function ChangeList({ items, tone, names }: {
+  items: ReportCategoryChange[]; tone: string; names: CategoryNames;
+}) {
   if (items.length === 0) return <p className="text-sm text-label-alt">없음</p>;
   return (
     <ul className="space-y-1 text-sm">
       {items.map((c) => (
-        <li key={c.category} className={tone}>{`${categoryLabel(c.category)} ${signedWon(c.diff)}`}</li>
+        <li key={c.category} className={tone}>{`${categoryLabel(c.category, names)} ${signedWon(c.diff)}`}</li>
       ))}
     </ul>
   );
@@ -72,6 +74,7 @@ export function ReportPage() {
   const requested = params.get("month") ?? undefined;
   const q = useMonthlyReport(requested);
   const generate = useGenerateInsight();
+  const { names } = useCustomCategories();
   const r = q.data;
 
   if (q.isLoading) return <p className="p-8 text-label-alt text-sm">로딩…</p>;
@@ -105,7 +108,7 @@ export function ReportPage() {
         {r.budget ? (
           <>
             <p className="text-lg">{`${r.budget.total}개 중 ${r.budget.kept}개 지켰어요`}</p>
-            {overItems.map((i) => <BudgetBar key={i.category} item={i} />)}
+            {overItems.map((i) => <BudgetBar key={i.category} item={i} names={names} />)}
           </>
         ) : (
           <p className="text-sm text-label-alt">
@@ -118,10 +121,10 @@ export function ReportPage() {
       {r.available_months.includes(r.summary.prev_month) ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Section title="전월보다 늘어난 지출">
-            <ChangeList items={r.category_changes.increased} tone="text-negative" />
+            <ChangeList items={r.category_changes.increased} tone="text-negative" names={names} />
           </Section>
           <Section title="전월보다 줄어든 지출">
-            <ChangeList items={r.category_changes.decreased} tone="text-positive" />
+            <ChangeList items={r.category_changes.decreased} tone="text-positive" names={names} />
           </Section>
         </div>
       ) : (
@@ -135,7 +138,7 @@ export function ReportPage() {
         <ul className="space-y-1 text-sm">
           {r.top_categories.map((c) => (
             <li key={c.category} className="flex justify-between gap-3">
-              <span>{categoryLabel(c.category)}</span>
+              <span>{categoryLabel(c.category, names)}</span>
               <span className="text-label-neutral whitespace-nowrap">
                 {`${formatWon(c.amount)} · ${Math.round(c.share * 100)}%`}
               </span>

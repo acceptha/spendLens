@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.auth.deps import current_user_id
 from app.budgets import service
 from app.budgets.schemas import BudgetSetRequest, BudgetStatusResponse
+from app.categories.service import category_exists, is_custom_key
 from app.db import acquire
 
 router = APIRouter(prefix="/budgets", tags=["budgets"])
@@ -28,9 +29,14 @@ async def set_budget(
     req: BudgetSetRequest,
     user_id: UUID = Depends(current_user_id),  # noqa: B008
 ) -> None:
-    if req.category not in service.ALLOWED_CATEGORIES:
-        raise HTTPException(status_code=400, detail="INVALID_CATEGORY")
     async with acquire() as conn:
+        # 기본 카테고리(수입·이체·저축 제외) 또는 본인이 추가한 카테고리.
+        allowed = req.category in service.ALLOWED_CATEGORIES or (
+            is_custom_key(req.category)
+            and await category_exists(conn, user_id, req.category)
+        )
+        if not allowed:
+            raise HTTPException(status_code=400, detail="INVALID_CATEGORY")
         await service.set_budget(
             conn, user_id, req.category, req.amount, service.current_month()
         )

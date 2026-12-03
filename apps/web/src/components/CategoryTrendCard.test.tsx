@@ -2,8 +2,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent, within } from "@testing-library/react";
 import { renderWithClient } from "../test/renderWithClient";
 
-const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }));
-vi.mock("../lib/api", () => ({ fetchCategoryTrend: fetchMock, api: {} }));
+const { fetchMock, categoriesMock } = vi.hoisted(() => ({
+  fetchMock: vi.fn(), categoriesMock: vi.fn(),
+}));
+vi.mock("../lib/api", () => ({
+  fetchCategoryTrend: fetchMock, fetchCategories: categoriesMock, api: {},
+}));
 
 import { CategoryTrendCard } from "./CategoryTrendCard";
 
@@ -32,6 +36,7 @@ function rowLabels() {
 describe("CategoryTrendCard", () => {
   beforeEach(() => {
     fetchMock.mockReset().mockResolvedValue(TREND);
+    categoriesMock.mockReset().mockResolvedValue([]);
   });
 
   it("shows the top three categories by default with monthly amounts and totals", async () => {
@@ -75,5 +80,16 @@ describe("CategoryTrendCard", () => {
     fetchMock.mockRejectedValue(new Error("boom"));
     renderWithClient(<CategoryTrendCard />);
     expect(await screen.findByText("추이를 불러오지 못했습니다.")).toBeInTheDocument();
+  });
+
+  it("labels a custom category by the name the user gave it", async () => {
+    categoriesMock.mockResolvedValue([{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }]);
+    fetchMock.mockResolvedValue({
+      months: ["2026-10"],
+      categories: [{ category: "custom:aaaaaaaaaaaa", amounts: ["90000.00"], total: "90000.00" }],
+    });
+    renderWithClient(<CategoryTrendCard />);
+    expect(await screen.findByRole("button", { name: /반려동물/ })).toBeInTheDocument();
+    expect(rowLabels()).toEqual(["반려동물"]);
   });
 });

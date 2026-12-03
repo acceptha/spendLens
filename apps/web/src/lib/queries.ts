@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   useQuery,
   useMutation,
@@ -14,6 +14,10 @@ import {
   fetchByDay,
   fetchCashflowByMonth,
   fetchCategoryTrend,
+  fetchCategories,
+  createCategory,
+  renameCategory,
+  deleteCategory,
   fetchByEssential,
   fetchByPaymentMethod,
   fetchPaymentMethods,
@@ -34,6 +38,7 @@ import {
   type ManualTransactionInput,
   type TransactionRow,
 } from "./api";
+import { categoryNames, type CustomCategory } from "./categories";
 
 /** 거래 목록을 한 번에 몇 건씩 보여줄지 — "더 보기"가 이만큼씩 늘린다. */
 export const TXN_PAGE_SIZE = 200;
@@ -63,6 +68,7 @@ export const qk = {
     byPaymentMethod: (month: string) => ["dashboard", "byPaymentMethod", month] as const,
   },
   paymentMethods: () => ["paymentMethods"] as const,
+  categories: () => ["categories"] as const,
   insight: (month: string) => ["insight", month] as const,
   budget: (month: string) => ["budget", month] as const,
   report: (month: string | undefined) => ["report", month ?? "default"] as const,
@@ -130,6 +136,59 @@ export function useCategoryTrend(lastN: number) {
   return useQuery({
     queryKey: qk.dashboard.categoryTrend(lastN),
     queryFn: () => fetchCategoryTrend(lastN),
+  });
+}
+
+const NO_CATEGORIES: CustomCategory[] = [];
+
+/** 내가 추가한 카테고리. list는 추가한 순서, names는 키 → 이름(라벨 표시용). */
+export function useCustomCategories() {
+  const query = useQuery({
+    queryKey: qk.categories(),
+    queryFn: () => fetchCategories(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const list = query.data ?? NO_CATEGORIES;
+  const names = useMemo(() => categoryNames(list), [list]);
+  return { list, names, query };
+}
+
+/** 카테고리 이름·존재 여부가 바뀌면 그것을 보여주는 화면 전부를 다시 받는다. */
+function useInvalidateCategoryViews() {
+  const qc = useQueryClient();
+  return (alsoData: boolean) => {
+    qc.invalidateQueries({ queryKey: qk.categories() });
+    qc.invalidateQueries({ queryKey: ["insight"] });
+    if (alsoData) {
+      for (const key of ["transactions", "dashboard", "budget", "report"]) {
+        qc.invalidateQueries({ queryKey: [key] });
+      }
+    }
+  };
+}
+
+export function useCreateCategory() {
+  const invalidate = useInvalidateCategoryViews();
+  return useMutation({
+    mutationFn: (name: string) => createCategory(name),
+    onSuccess: () => invalidate(false),
+  });
+}
+
+export function useRenameCategory() {
+  const invalidate = useInvalidateCategoryViews();
+  return useMutation({
+    mutationFn: ({ key, name }: { key: string; name: string }) => renameCategory(key, name),
+    onSuccess: () => invalidate(false),
+  });
+}
+
+export function useDeleteCategory() {
+  const invalidate = useInvalidateCategoryViews();
+  return useMutation({
+    mutationFn: (key: string) => deleteCategory(key),
+    // 거래의 카테고리·예산이 함께 바뀐다.
+    onSuccess: () => invalidate(true),
   });
 }
 

@@ -24,6 +24,10 @@ def build_insight(aggregates: dict) -> dict:
     summary_agg = aggregates.get("summary") or {}
     by_category = aggregates.get("by_category") or []
     top_merchants = aggregates.get("top_merchants") or []
+    names = aggregates.get("category_names") or {}
+
+    def label(key: str) -> str:
+        return names.get(key) or category_label(key)
 
     total = _dec(summary_agg.get("total_amount"))
 
@@ -51,7 +55,7 @@ def build_insight(aggregates: dict) -> dict:
         top = cats[0]
         highlights.append({
             "type": "top_growth",
-            "title": f"{category_label(top['category'])} 최다 지출",
+            "title": f"{label(top['category'])} 최다 지출",
             "detail": f"이번 달 가장 큰 카테고리 — {_won(top['amount'])} ({top['count']}건)",
         })
 
@@ -70,7 +74,7 @@ def build_insight(aggregates: dict) -> dict:
         s = non_essential[0]
         highlights.append({
             "type": "saving_tip",
-            "title": f"절약 포인트: {category_label(s['category'])}",
+            "title": f"절약 포인트: {label(s['category'])}",
             "detail": f"비필수 지출 중 가장 큼 — {_won(s['amount'])}. 줄이면 저축 여력이 늘어요.",
         })
 

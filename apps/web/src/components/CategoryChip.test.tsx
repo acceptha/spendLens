@@ -55,4 +55,25 @@ describe("CategoryChip", () => {
     fireEvent.click(screen.getByRole("button", { name: /✓.*미분류/ }));
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it("offers custom categories after the built-in ones and shows their names", () => {
+    const onChange = vi.fn();
+    const custom = [{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }];
+    const { rerender } = render(
+      <CategoryChip effective="etc" isOverridden={false} onChange={onChange} custom={custom} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "카테고리: 기타" }));
+    fireEvent.click(screen.getByRole("button", { name: /반려동물/ }));
+    expect(onChange).toHaveBeenCalledWith("custom:aaaaaaaaaaaa");
+
+    rerender(
+      <CategoryChip effective="custom:aaaaaaaaaaaa" isOverridden onChange={onChange} custom={custom} />,
+    );
+    expect(screen.getByRole("button", { name: "카테고리: 반려동물" })).toBeInTheDocument();
+  });
+
+  it("does not show a raw key for a custom category it has no name for", () => {
+    render(<CategoryChip effective="custom:cccccccccccc" isOverridden onChange={() => {}} />);
+    expect(screen.getByRole("button", { name: "카테고리: 추가 카테고리" })).toBeInTheDocument();
+  });
 });

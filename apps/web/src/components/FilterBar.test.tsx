@@ -79,4 +79,22 @@ describe("FilterBar", () => {
     fireEvent.click(checkbox);
     expect(setCategories).toHaveBeenCalledWith(["coffee", "lunch"]);
   });
+
+  it("lists custom categories in the category filter", () => {
+    const setCategories = vi.fn();
+    render(
+      <FilterBar
+        month={null}
+        setMonth={() => {}}
+        categories={[]}
+        setCategories={setCategories}
+        search=""
+        setSearch={() => {}}
+        customCategories={[{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }]}
+      />,
+    );
+    fireEvent.click(screen.getByText(/카테고리 \(0\)/));
+    fireEvent.click(screen.getByLabelText("반려동물"));
+    expect(setCategories).toHaveBeenCalledWith(["custom:aaaaaaaaaaaa"]);
+  });
 });

@@ -17,6 +17,7 @@ const {
   postMock: vi.fn(), fetchPaymentMethodsMock: vi.fn(), patchPaymentMethodMock: vi.fn(),
 }));
 vi.mock("../lib/api", () => ({
+  fetchCategories: vi.fn().mockResolvedValue([]),
   fetchTransactions: fetchTransactionsMock,
   fetchMonths: vi.fn(() => Promise.resolve([])),
   fetchSummary: vi.fn(), fetchByCategory: vi.fn(),
