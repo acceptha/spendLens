@@ -111,7 +111,7 @@ export function AppPage() {
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-3xl mx-auto p-4 sm:p-8">
+      <div className="max-w-4xl mx-auto p-4 sm:p-8">
         <h2 className="text-2xl mb-4">거래내역</h2>
         <UploadDropzone
           onFile={uploadFile}
@@ -132,7 +132,7 @@ export function AppPage() {
         setPaymentMethod={setPaymentMethod}
         paymentOptions={payment.filterOptions}
       />
-      <div className="max-w-3xl mx-auto p-4 sm:p-8">
+      <div className="max-w-4xl mx-auto p-4 sm:p-8">
         {txnsQuery.isError && (
           <Alert className="mb-4">거래를 불러오는 중 오류가 발생했습니다.</Alert>
         )}

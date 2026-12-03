@@ -52,7 +52,7 @@ export function FilterBar({
 
   return (
     <div className="border-b border-line">
-      <div className="max-w-3xl mx-auto flex flex-wrap gap-2 px-4 sm:px-8 py-4 items-center">
+      <div className="max-w-4xl mx-auto flex flex-wrap gap-2 px-4 sm:px-8 py-4 items-center">
         <Select
           value={month ?? ""}
           onChange={(e) => setMonth(e.target.value || null)}
