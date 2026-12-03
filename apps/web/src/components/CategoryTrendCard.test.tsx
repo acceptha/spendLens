@@ -92,4 +92,12 @@ describe("CategoryTrendCard", () => {
     expect(await screen.findByRole("button", { name: /반려동물/ })).toBeInTheDocument();
     expect(rowLabels()).toEqual(["반려동물"]);
   });
+
+  it("colors each category button with the category's fixed color, not its rank", async () => {
+    renderWithClient(<CategoryTrendCard />);
+    const coffee = await screen.findByRole("button", { name: /커피/ });
+    expect(coffee.querySelector("[data-color]")).toHaveAttribute("data-color", "amber");
+    expect(screen.getByRole("button", { name: /장보기/ }).querySelector("[data-color]"))
+      .toHaveAttribute("data-color", "lime");
+  });
 });

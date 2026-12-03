@@ -76,4 +76,20 @@ describe("CategoryChip", () => {
     render(<CategoryChip effective="custom:cccccccccccc" isOverridden onChange={() => {}} />);
     expect(screen.getByRole("button", { name: "카테고리: 추가 카테고리" })).toBeInTheDocument();
   });
+
+  it("shows each category in its own fixed color, on the chip and in the list", () => {
+    const custom = [{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }];
+    render(<CategoryChip effective="coffee" isOverridden={false} onChange={() => {}} custom={custom} />);
+    const chip = screen.getByRole("button", { name: "카테고리: 커피" });
+    expect(chip.querySelector("[data-color]")).toHaveAttribute("data-color", "amber");
+    // 칩 자체는 색으로 칠하지 않는다 — 색은 점으로만.
+    expect(chip.className).not.toMatch(/bg-(blue|amber)-/);
+
+    fireEvent.click(chip);
+    const color = (name: RegExp) =>
+      screen.getByRole("button", { name }).querySelector("[data-color]")?.getAttribute("data-color");
+    expect(color(/^장보기$/)).toBe("lime");
+    expect(color(/^미분류$/)).toBe("zinc");
+    expect(color(/^반려동물$/)).toBe("purple");
+  });
 });

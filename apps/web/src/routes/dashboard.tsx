@@ -11,6 +11,7 @@ import { CategoryTrendCard } from "../components/CategoryTrendCard";
 import { EssentialDonut } from "../components/EssentialDonut";
 import { PaymentMethodCard } from "../components/PaymentMethodCard";
 import { categoryKey, categoryLabel } from "../lib/categories";
+import { categoryColor } from "../lib/categoryColors";
 import { formatWon } from "../lib/format";
 import {
   useMonths, useSummary, useByCategory, useCashflow, useTopMerchants, useByEssential,
@@ -30,7 +31,7 @@ export function DashboardPage() {
   const cashflowQ = useCashflow(6);
   const topMerchantsQ = useTopMerchants(month, 5);
   const byEssentialQ = useByEssential(month);
-  const { names } = useCustomCategories();
+  const { names, list: customCategories } = useCustomCategories();
 
   if (!monthsQuery.isLoading && months.length === 0) {
     return (
@@ -86,7 +87,7 @@ export function DashboardPage() {
                 data={byCategory.map((c) => ({ name: categoryLabel(c.category, names), value: Number(c.amount) }))}
                 category="value" index="name"
                 valueFormatter={formatWon}
-                colors={["cyan","amber","rose","lime","violet","orange","blue","fuchsia","emerald","indigo","yellow","pink","teal","sky","purple","green","red","slate","gray"]}
+                colors={byCategory.map((c) => categoryColor(c.category, customCategories))}
                 onValueChange={(v) => {
                   if (v?.name) nav(`/app?category=${encodeURIComponent(categoryKey(String(v.name), names))}`);
                 }}
