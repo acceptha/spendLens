@@ -105,7 +105,7 @@ export function CalendarPage() {
             ) : dayTxns.length === 0 ? (
               <p className="text-sm text-label-alt">이 날은 거래가 없습니다.</p>
             ) : (
-              <TransactionList items={dayTxns} />
+              <TransactionList items={dayTxns} dayHeaders={false} />
             )}
           </>
         )}
