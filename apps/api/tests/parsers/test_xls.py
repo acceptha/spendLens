@@ -36,7 +36,11 @@ def xlsx_to_xls(xlsx_bytes: bytes) -> bytes:
 
 
 @pytest.mark.parametrize(
-    "fixture", ["samsung-card-fixture", "woori-card-fixture", "hana-bank-fixture"]
+    "fixture",
+    [
+        "samsung-card-fixture", "woori-card-fixture", "hana-bank-fixture",
+        "woori-card-usage-fixture", "woori-card-usage-overseas-fixture",
+    ],
 )
 def test_xls_parses_same_as_xlsx(fixture):
     xlsx = (FIXTURES / f"{fixture}.xlsx").read_bytes()

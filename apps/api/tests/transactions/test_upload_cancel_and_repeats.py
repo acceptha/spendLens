@@ -163,3 +163,33 @@ def test_detect_rejects_zip_bomb(monkeypatch):
     with pytest.raises(parsers.ParseError) as exc:
         parsers.detect(data)
     assert exc.value.code == "FILE_TOO_LARGE"
+
+
+async def test_upload_woori_usage_history_nets_cancels_and_dedups_on_reupload():
+    """우리카드 이용내역: 취소가 같은 행의 취소금액 칸으로 온다 → 원거래(+)·취소(−) 한 쌍."""
+    from pathlib import Path
+
+    data = (
+        Path(__file__).resolve().parents[1] / "fixtures" / "woori-card-usage-fixture.xlsx"
+    ).read_bytes()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as ac:
+        h = await _signup(ac)
+        files = {"file": ("woori.xlsx", data, XLSX_MIME)}
+        up = await ac.post("/transactions/upload", headers=h, files=files)
+        assert up.status_code == 200, up.text
+        # 구매 7건 + 취소 행 2건(전액 1, 부분 1)
+        assert up.json() == {"uploaded": 9, "skipped": 0, "parse_errors": []}
+
+        rows = (await ac.get("/transactions", headers=h)).json()
+        assert {r["source_type"] for r in rows} == {"woori_card_usage_xlsx"}
+        assert sorted(float(r["amount"]) for r in rows if r["is_canceled"]) == [-15100, -13000]
+
+        # 3월: 1,200 + 5,400 + (15,100 − 15,100) + (103,200 − 13,000) + 60,000
+        summary = (await ac.get("/dashboard/summary?month=2026-03", headers=h)).json()
+        assert float(summary["total_amount"]) == 156800
+        assert float(summary["income_total"]) == 0
+
+        again = await ac.post("/transactions/upload", headers=h,
+                              files={"file": ("woori.xlsx", data, XLSX_MIME)})
+        assert again.json()["uploaded"] == 0
+        assert again.json()["skipped"] == 9
