@@ -7,6 +7,7 @@ import { Select } from "../components/ui/Select";
 import { BudgetSummaryCard } from "../components/BudgetSummaryCard";
 import { MetricStrip } from "../components/MetricStrip";
 import { CashflowChart } from "../components/CashflowChart";
+import { CategoryTrendCard } from "../components/CategoryTrendCard";
 import { EssentialDonut } from "../components/EssentialDonut";
 import { PaymentMethodCard } from "../components/PaymentMethodCard";
 import { categoryKey, categoryLabel } from "../lib/categories";
@@ -91,6 +92,7 @@ export function DashboardPage() {
             </Card>
             <EssentialDonut data={byEssential} />
           </div>
+          <CategoryTrendCard />
           <PaymentMethodCard month={month} />
           <Card>
             <Title>Top 5 가맹점</Title>

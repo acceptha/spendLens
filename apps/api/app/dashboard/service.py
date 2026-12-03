@@ -238,6 +238,56 @@ async def cashflow_by_month(conn: asyncpg.Connection, user_id: UUID, last_n: int
     return [{"month": r["month"], "expense": r["expense"], "income": r["income"]} for r in rows]
 
 
+async def category_trend(conn: asyncpg.Connection, user_id: UUID, last_n: int) -> dict:
+    """최근 last_n개월의 카테고리별 월 지출. 창과 집계 기준은 cashflow_by_month와 같다
+    (마지막 거래 월 기준, 취소 상계, 이체·저축 제외) — 달마다 카테고리 합 = 그 달 지출."""
+    if not (1 <= last_n <= 24):
+        raise ValueError(f"last_n out of range: {last_n}")
+    rows = await conn.fetch(
+        f"""
+        WITH bounds AS (
+            SELECT date_trunc('month', MIN(txn_date))::date AS lo,
+                   date_trunc('month', MAX(txn_date))::date AS hi
+            FROM transactions WHERE user_id = $1
+        ), months AS (
+            SELECT generate_series(
+                       GREATEST(lo, (hi - ($2 - 1) * INTERVAL '1 month')::date),
+                       hi, INTERVAL '1 month')::date AS m
+            FROM bounds WHERE hi IS NOT NULL
+        )
+        SELECT to_char(months.m, 'YYYY-MM') AS month,
+               t.effective_category AS category,
+               SUM(t.amount)::numeric AS amount
+        FROM months
+        LEFT JOIN transactions t
+          ON t.user_id = $1
+         AND t.txn_date >= months.m
+         AND t.txn_date < months.m + INTERVAL '1 month'
+         AND {SPEND_SQL.format(ns="$3")}
+        GROUP BY months.m, t.effective_category
+        ORDER BY months.m ASC
+        """,  # noqa: S608
+        user_id, last_n, list(NON_SPENDING_CATEGORIES),
+    )
+    months = list(dict.fromkeys(r["month"] for r in rows))
+    index = {m: i for i, m in enumerate(months)}
+    by_cat: dict[str, list[Decimal]] = {}
+    for r in rows:
+        if r["category"] is None:  # 거래가 없는 달 (LEFT JOIN의 빈 행)
+            continue
+        amounts = by_cat.setdefault(r["category"], [Decimal(0)] * len(months))
+        amounts[index[r["month"]]] = r["amount"]
+    # 창 전체에서 상계 후 0인 카테고리는 뺀다. 합이 큰 순.
+    totals = {c: sum(a, Decimal(0)) for c, a in by_cat.items() if any(a)}
+    order = sorted(totals, key=lambda c: (-totals[c], c))
+    return {
+        "months": months,
+        "categories": [
+            {"category": c, "amounts": by_cat[c], "total": totals[c]} for c in order
+        ],
+    }
+
+
 async def top_merchants(
     conn: asyncpg.Connection, user_id: UUID, month: str, limit: int,
 ) -> list[dict]:

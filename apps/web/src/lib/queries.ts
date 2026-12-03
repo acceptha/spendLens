@@ -13,6 +13,7 @@ import {
   fetchByCategory,
   fetchByDay,
   fetchCashflowByMonth,
+  fetchCategoryTrend,
   fetchByEssential,
   fetchByPaymentMethod,
   fetchPaymentMethods,
@@ -55,6 +56,7 @@ export const qk = {
     byCategory: (month: string) => ["dashboard", "byCategory", month] as const,
     byDay: (month: string) => ["dashboard", "byDay", month] as const,
     cashflow: (lastN: number) => ["dashboard", "cashflow", lastN] as const,
+    categoryTrend: (lastN: number) => ["dashboard", "categoryTrend", lastN] as const,
     topMerchants: (month: string, limit: number) =>
       ["dashboard", "topMerchants", month, limit] as const,
     byEssential: (month: string) => ["dashboard", "byEssential", month] as const,
@@ -121,6 +123,13 @@ export function useCashflow(lastN: number) {
   return useQuery({
     queryKey: qk.dashboard.cashflow(lastN),
     queryFn: () => fetchCashflowByMonth(lastN),
+  });
+}
+
+export function useCategoryTrend(lastN: number) {
+  return useQuery({
+    queryKey: qk.dashboard.categoryTrend(lastN),
+    queryFn: () => fetchCategoryTrend(lastN),
   });
 }
 

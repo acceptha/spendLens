@@ -10,6 +10,7 @@ vi.mock("../lib/api", () => ({
   fetchSummary: vi.fn().mockResolvedValue(null),
   fetchByCategory: vi.fn().mockResolvedValue([]),
   fetchCashflowByMonth: vi.fn().mockResolvedValue([]),
+  fetchCategoryTrend: vi.fn().mockResolvedValue({ months: [], categories: [] }),
   fetchByEssential: vi.fn().mockResolvedValue([]),
   fetchTopMerchants: vi.fn().mockResolvedValue([]),
   fetchByPaymentMethod: vi.fn().mockResolvedValue([]),
