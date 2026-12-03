@@ -240,10 +240,25 @@ describe("AppPage", () => {
     expect(toast).toHaveTextContent("지원하지 않는 명세서 형식입니다");
   });
 
-  it("keeps the two ways to add transactions as buttons in the header", async () => {
+  it("puts manual entry at the start of the filter row, before the month filter", async () => {
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
     expect(screen.getByRole("button", { name: "명세서 업로드" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "+ 직접 입력" })).toBeInTheDocument();
+    const manual = screen.getByRole("button", { name: "+ 직접 입력" });
+    const month = screen.getByLabelText("월 선택");
+    expect(manual.compareDocumentPosition(month) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(manual.parentElement).toBe(month.parentElement);
+  });
+
+  it("toggles the manual entry form below the filter row", async () => {
+    renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
+    const manual = screen.getByRole("button", { name: "+ 직접 입력" });
+    expect(manual).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(manual);
+    expect(manual).toHaveAttribute("aria-expanded", "true");
+    const form = screen.getByRole("form", { name: "거래 직접 입력" });
+    expect(manual.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(manual);
+    expect(screen.queryByRole("form", { name: "거래 직접 입력" })).not.toBeInTheDocument();
   });
 
   it("opens category management from the category filter", async () => {

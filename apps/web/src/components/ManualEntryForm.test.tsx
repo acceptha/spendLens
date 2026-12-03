@@ -11,9 +11,8 @@ vi.mock("../lib/month", () => ({ todayKST: () => "2026-10-20", currentMonthKST: 
 
 import { ManualEntryForm } from "./ManualEntryForm";
 
-function open() {
-  renderWithClient(<ManualEntryForm />);
-  fireEvent.click(screen.getByRole("button", { name: "+ 직접 입력" }));
+function open(onClose = () => {}) {
+  return renderWithClient(<ManualEntryForm open onClose={onClose} />);
 }
 
 describe("ManualEntryForm", () => {
@@ -92,5 +91,15 @@ describe("ManualEntryForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     await waitFor(() => expect(createMock).toHaveBeenCalledWith(
       expect.objectContaining({ merchant: "사료", category: "custom:aaaaaaaaaaaa" })));
+  });
+
+  it("renders nothing while closed and reports the close button", () => {
+    const onClose = vi.fn();
+    const { rerender } = renderWithClient(<ManualEntryForm open={false} onClose={onClose} />);
+    expect(screen.queryByRole("form", { name: "거래 직접 입력" })).not.toBeInTheDocument();
+    rerender(<ManualEntryForm open onClose={onClose} />);
+    expect(screen.getByRole("form", { name: "거래 직접 입력" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+    expect(onClose).toHaveBeenCalled();
   });
 });

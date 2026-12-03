@@ -18,9 +18,9 @@ function errorMessage(err: unknown): string {
   return (typeof detail === "string" && ERRORS[detail]) || "저장에 실패했습니다. 입력값을 확인해주세요.";
 }
 
-/** 현금 등 명세서에 없는 지출·수입 직접 입력. */
-export function ManualEntryForm() {
-  const [open, setOpen] = useState(false);
+/** 현금 등 명세서에 없는 지출·수입 직접 입력.
+ *  여는 버튼은 필터 줄 맨 앞에 있다(거래내역 화면의 "+ 직접 입력"). */
+export function ManualEntryForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [kind, setKind] = useState<"expense" | "income">("expense");
   const [date, setDate] = useState(todayKST);
   const [amount, setAmount] = useState("");
@@ -36,19 +36,12 @@ export function ManualEntryForm() {
   const amountNum = Number(amount.replace(/[^0-9]/g, ""));
   const canSubmit = amountNum > 0 && merchant.trim().length > 0 && !create.isPending;
 
-  // 버튼은 부모(제목 줄)의 가로 배치에 그대로 놓이고, 폼은 그 아래 한 줄을 다 쓴다.
-  const toggle = (
-    <Button variant="outline" type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-      + 직접 입력
-    </Button>
-  );
-  if (!open) return toggle;
+  if (!open) return null;
 
   return (
-    <>
-    {toggle}
     <form
-      className="order-last w-full border border-line rounded p-3 space-y-2"
+      aria-label="거래 직접 입력"
+      className="mb-4 border border-line rounded p-3 space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (!canSubmit) return;
@@ -87,11 +80,10 @@ export function ManualEntryForm() {
           <option value="">미지정</option>
         </Select>
         <Button disabled={!canSubmit}>추가</Button>
-        <Button variant="text" type="button" onClick={() => setOpen(false)}>닫기</Button>
+        <Button variant="text" type="button" onClick={onClose}>닫기</Button>
       </div>
       {create.isSuccess && <p role="status" className="text-sm text-positive">추가됨</p>}
       {create.isError && <ErrorText>{errorMessage(create.error)}</ErrorText>}
     </form>
-    </>
   );
 }

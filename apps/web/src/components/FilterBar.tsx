@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchMonths } from "../lib/api";
 import { CATEGORIES } from "./CategoryChip";
 import { categoryLabel, categoryNames, type CustomCategory } from "../lib/categories";
@@ -20,6 +20,8 @@ type Props = {
   paymentOptions?: { value: string; label: string }[];
   /** 사용자가 추가한 카테고리 — 기본 카테고리 뒤에 나온다. */
   customCategories?: CustomCategory[];
+  /** 필터들 앞(맨 왼쪽)에 놓는 것 — 거래내역의 "+ 직접 입력" 버튼. 필터와는 구분선으로 나뉜다. */
+  leading?: ReactNode;
   /** 주면 카테고리 목록 아래에 "카테고리 관리"가 나온다. */
   onManageCategories?: () => void;
 };
@@ -27,7 +29,7 @@ type Props = {
 export function FilterBar({
   month, setMonth, categories, setCategories, search, setSearch,
   paymentMethod = null, setPaymentMethod, paymentOptions, customCategories = [],
-  onManageCategories,
+  onManageCategories, leading,
 }: Props) {
   const names = categoryNames(customCategories);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
@@ -105,6 +107,13 @@ export function FilterBar({
               </button>
             )}
           </div>
+
+          {leading && (
+            <>
+              {leading}
+              <span aria-hidden="true" className="h-5 w-px bg-line-strong" />
+            </>
+          )}
 
           <Select
             value={month ?? ""}

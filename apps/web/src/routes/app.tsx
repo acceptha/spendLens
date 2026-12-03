@@ -77,6 +77,7 @@ export function AppPage() {
   }, [paymentMethodsQ.data]);
   const [offer, setOffer] = useState<SameMerchantOffer | null>(null);
   const [managingCategories, setManagingCategories] = useState(false);
+  const [addingManual, setAddingManual] = useState(false);
   // 작업 결과 알림(업로드 완료·실패, 일괄 변경) — 하단에 잠깐 떴다 사라진다.
   const [toast, setToast] = useState<{ tone: "positive" | "negative"; text: string } | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
@@ -120,9 +121,9 @@ export function AppPage() {
   return (
     <div className="min-h-screen">
       <PageFileDrop onFile={uploadFile} uploading={upload.isPending} />
-      {/* 제목 줄: 왼쪽 제목, 오른쪽 작업 버튼. 펼쳐지는 폼·진행 표시는 아래 한 줄을 다 쓴다(order-last w-full). */}
+      {/* 제목 줄: 왼쪽 제목, 오른쪽 업로드 버튼. 진행 표시는 아래 한 줄을 다 쓴다(order-last w-full). */}
       <div className="max-w-4xl mx-auto px-4 sm:px-8 pt-4 sm:pt-8 pb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <h2 className="text-2xl w-full sm:w-auto sm:mr-auto">거래내역</h2>
+        <h2 className="text-2xl mr-auto">거래내역</h2>
         {upload.isPending && (
           <UploadProgress
             className="order-last w-full"
@@ -131,7 +132,6 @@ export function AppPage() {
           />
         )}
         <UploadButton onFile={uploadFile} uploading={upload.isPending} />
-        <ManualEntryForm />
       </div>
       <FilterBar
         month={month}
@@ -145,8 +145,19 @@ export function AppPage() {
         paymentOptions={payment.filterOptions}
         customCategories={customCategories.list}
         onManageCategories={() => setManagingCategories(true)}
+        leading={
+          <Button
+            variant="outline"
+            type="button"
+            aria-expanded={addingManual}
+            onClick={() => setAddingManual((v) => !v)}
+          >
+            + 직접 입력
+          </Button>
+        }
       />
       <div className="max-w-4xl mx-auto p-4 sm:p-8">
+        <ManualEntryForm open={addingManual} onClose={() => setAddingManual(false)} />
         <CategoryManager open={managingCategories} onClose={() => setManagingCategories(false)} />
         {txnsQuery.isError && (
           <Alert className="mb-4">거래를 불러오는 중 오류가 발생했습니다.</Alert>
