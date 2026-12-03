@@ -153,6 +153,64 @@ async def update_essential(
     return row is not None
 
 
+async def update_payment_method(
+    conn: asyncpg.Connection,
+    user_id: UUID,
+    transaction_id: UUID,
+    payment_method: str | None,
+) -> bool:
+    """결제수단을 사용자가 지정(null이면 자동값으로 되돌림). 없거나 남의 거래면 False.
+
+    호출자가 값을 검증한다(PaymentMethodPatchRequest).
+    """
+    row = await conn.fetchrow(
+        """
+        UPDATE transactions
+        SET payment_method_override = $3
+        WHERE id = $2 AND user_id = $1
+        RETURNING id
+        """,
+        user_id, transaction_id, payment_method,
+    )
+    return row is not None
+
+
+async def list_payment_methods(conn: asyncpg.Connection, user_id: UUID) -> list[dict]:
+    """사용자의 거래에 실제로 쓰인 결제수단과 붙여 둔 이름. 많이 쓴 순."""
+    rows = await conn.fetch(
+        """
+        SELECT t.effective_payment_method AS method, n.name, COUNT(*) AS count
+        FROM transactions t
+        LEFT JOIN payment_method_names n
+          ON n.user_id = t.user_id AND n.method = t.effective_payment_method
+        WHERE t.user_id = $1
+        GROUP BY t.effective_payment_method, n.name
+        ORDER BY count DESC, method
+        """,
+        user_id,
+    )
+    return [dict(r) for r in rows]
+
+
+async def set_payment_method_name(
+    conn: asyncpg.Connection, user_id: UUID, method: str, name: str | None
+) -> None:
+    """결제수단에 이름을 붙인다. name이 None이면 지운다."""
+    if name is None:
+        await conn.execute(
+            "DELETE FROM payment_method_names WHERE user_id = $1 AND method = $2",
+            user_id, method,
+        )
+        return
+    await conn.execute(
+        """
+        INSERT INTO payment_method_names (user_id, method, name) VALUES ($1, $2, $3)
+        ON CONFLICT (user_id, method) DO UPDATE SET name = EXCLUDED.name
+        """,
+        user_id, method, name,
+    )
+
+
 async def remove_transaction(
     conn: asyncpg.Connection,
     user_id: UUID,
@@ -240,20 +298,22 @@ async def insert_manual(
     amount: Decimal,
     merchant: str,
     category: str,
+    payment_method: str | None = None,
 ) -> UUID:
     """직접 입력 거래 1건 저장. source_type='manual'.
 
     업로드 dedup 대상이 아니다 — 같은 날 같은 금액을 두 번 써도 둘 다 기록돼야 하므로
-    dedup_hash는 매번 고유값.
+    dedup_hash는 매번 고유값. 직접 입력은 출처로 결제수단을 알 수 없으므로 사용자가 고른
+    값을 지정값(override)으로 저장한다.
     """
     return await conn.fetchval(
         """
         INSERT INTO transactions (
           user_id, source_type, txn_date, amount, merchant_raw, merchant_normalized,
-          category, dedup_hash, raw_row
-        ) VALUES ($1, 'manual', $2, $3, $4, $5, $6, $7, '{}'::jsonb)
+          category, dedup_hash, raw_row, payment_method_override
+        ) VALUES ($1, 'manual', $2, $3, $4, $5, $6, $7, '{}'::jsonb, $8)
         RETURNING id
         """,
         user_id, txn_date, amount, merchant, normalize_merchant(merchant), category,
-        f"manual:{uuid4()}",
+        f"manual:{uuid4()}", payment_method,
     )

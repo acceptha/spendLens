@@ -4,6 +4,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.transactions.payment import NAME_MAX_LENGTH, validate_payment_method
+
 
 class TransactionIn(BaseModel):
     """One parsed row, before DB insert."""
@@ -39,6 +41,9 @@ class TransactionOut(BaseModel):
     # W4 — 필수/비필수 (파생)
     essential_override: bool | None
     effective_essential: bool
+    # 결제수단 키(app.transactions.payment) — 사용자가 고친 값이 있으면 그 값, 없으면 자동값
+    payment_method: str
+    payment_method_override: str | None
 
 
 class UploadResponse(BaseModel):
@@ -77,6 +82,40 @@ class EssentialPatchRequest(BaseModel):
     essential_override: bool | None
 
 
+class PaymentMethodPatchRequest(BaseModel):
+    # null = 사용자 지정을 지우고 자동값으로 되돌린다
+    payment_method: str | None
+
+    @field_validator("payment_method")
+    @classmethod
+    def _known_method(cls, v: str | None) -> str | None:
+        return None if v is None else validate_payment_method(v)
+
+
+class PaymentMethodOut(BaseModel):
+    method: str
+    name: str | None  # 사용자가 붙인 이름("생활비 카드")
+    count: int
+
+
+class PaymentMethodNameRequest(BaseModel):
+    method: str
+    name: str | None  # null·빈 문자열 = 이름 지우기
+
+    @field_validator("method")
+    @classmethod
+    def _known_method(cls, v: str) -> str:
+        return validate_payment_method(v)
+
+    @field_validator("name")
+    @classmethod
+    def _name_trimmed(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        if len(v) > NAME_MAX_LENGTH:
+            raise ValueError(f"name must be at most {NAME_MAX_LENGTH} characters")
+        return v or None
+
+
 class ManualTransactionRequest(BaseModel):
     """현금 지출·수입 등 명세서에 없는 거래 직접 입력."""
     kind: Literal["expense", "income"]
@@ -85,6 +124,13 @@ class ManualTransactionRequest(BaseModel):
     merchant: str
     # 생략 시: 지출은 업로드와 같은 자동 분류(수정 학습 → 룰북 → LLM), 수입은 income
     category: CategoryLiteral | None = None
+    # 생략 시 미지정('unknown')
+    payment_method: str | None = None
+
+    @field_validator("payment_method")
+    @classmethod
+    def _known_method(cls, v: str | None) -> str | None:
+        return None if v is None else validate_payment_method(v)
 
     @field_validator("merchant")
     @classmethod

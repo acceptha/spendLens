@@ -88,6 +88,9 @@ export type TransactionRow = {
   essential_override?: boolean | null;
   effective_essential?: boolean;
   source_type?: string; // "manual" = 직접 입력
+  /** 결제수단 키(lib/paymentMethods.ts). 사용자가 고친 값이 있으면 그 값, 없으면 자동값. */
+  payment_method?: string;
+  payment_method_override?: string | null;
 };
 
 /** 서버가 한 번에 주는 최대 행 수 (API의 limit 상한). */
@@ -99,6 +102,7 @@ export async function fetchTransactions(params: {
   month?: string;
   /** 하루만(YYYY-MM-DD) — 달력에서 날짜를 눌렀을 때. */
   date?: string;
+  paymentMethod?: string;
   category?: string[];
   search?: string;
   limit?: number;
@@ -113,6 +117,7 @@ export async function fetchTransactions(params: {
     if (params.category && params.category.length)
       q.set("category", params.category.join(","));
     if (params.search) q.set("search", params.search);
+    if (params.paymentMethod) q.set("payment_method", params.paymentMethod);
     q.set("limit", String(size));
     q.set("offset", String(offset));
     const { data } = await api.get<TransactionRow[]>(`/transactions?${q}`);
@@ -205,6 +210,29 @@ export async function generateInsight(month: string, force = false): Promise<Ins
 export async function patchEssential(id: string, essentialOverride: boolean | null): Promise<void> {
   await api.patch(`/transactions/${id}/essential`, { essential_override: essentialOverride });
 }
+/** 사용자의 거래에 쓰인 결제수단과 붙여 둔 이름. */
+export type PaymentMethodRow = { method: string; name: string | null; count: number };
+export async function fetchPaymentMethods(): Promise<PaymentMethodRow[]> {
+  const { data } = await api.get<PaymentMethodRow[]>("/transactions/payment-methods");
+  return data;
+}
+/** method=null이면 사용자 지정을 지우고 자동값으로 되돌린다. */
+export async function patchPaymentMethod(id: string, method: string | null): Promise<void> {
+  await api.patch(`/transactions/${id}/payment-method`, { payment_method: method });
+}
+/** name이 비어 있으면 이름을 지운다. */
+export async function putPaymentMethodName(method: string, name: string | null): Promise<void> {
+  await api.put("/transactions/payment-methods/name", { method, name });
+}
+export type PaymentMethodBucket = {
+  method: string; name: string | null; amount: string; count: number;
+};
+export async function fetchByPaymentMethod(month: string): Promise<PaymentMethodBucket[]> {
+  const { data } = await api.get<PaymentMethodBucket[]>(
+    `/dashboard/by-payment-method?month=${month}`,
+  );
+  return data;
+}
 export async function fetchTopMerchants(month: string, limit: number = 5): Promise<MerchantBucket[]> {
   const { data } = await api.get<MerchantBucket[]>(`/dashboard/top-merchants?month=${month}&limit=${limit}`);
   return data;
@@ -274,6 +302,7 @@ export type ManualTransactionInput = {
   amount: number;
   merchant: string;
   category: string | null; // null = 자동(지출: 자동 분류, 수입: income)
+  payment_method?: string | null; // 생략·null = 미지정
 };
 
 export async function createTransaction(input: ManualTransactionInput): Promise<TransactionRow> {

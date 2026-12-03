@@ -2,7 +2,8 @@ import { useState } from "react";
 import { CATEGORIES } from "./CategoryChip";
 import { categoryLabel } from "../lib/categories";
 import { todayKST } from "../lib/month";
-import { useCreateTransaction } from "../lib/queries";
+import { paymentLabel, paymentOptions } from "../lib/paymentMethods";
+import { useCreateTransaction, usePaymentMethods } from "../lib/queries";
 import { Button } from "./ui/Button";
 import { ErrorText } from "./ui/ErrorText";
 import { Select } from "./ui/Select";
@@ -25,7 +26,11 @@ export function ManualEntryForm() {
   const [amount, setAmount] = useState("");
   const [merchant, setMerchant] = useState("");
   const [category, setCategory] = useState("");
+  // 직접 입력은 대부분 현금이라 현금이 기본값.
+  const [payment, setPayment] = useState("cash");
   const create = useCreateTransaction();
+  const methods = usePaymentMethods().data ?? [];
+  const names = Object.fromEntries(methods.flatMap((m) => (m.name ? [[m.method, m.name]] : [])));
 
   const amountNum = Number(amount.replace(/[^0-9]/g, ""));
   const canSubmit = amountNum > 0 && merchant.trim().length > 0 && !create.isPending;
@@ -45,7 +50,8 @@ export function ManualEntryForm() {
         e.preventDefault();
         if (!canSubmit) return;
         create.mutate(
-          { kind, txn_date: date, amount: amountNum, merchant: merchant.trim(), category: category || null },
+          { kind, txn_date: date, amount: amountNum, merchant: merchant.trim(), category: category || null,
+            payment_method: payment || null },
           { onSuccess: () => { setAmount(""); setMerchant(""); setCategory(""); } },
         );
       }}
@@ -68,6 +74,12 @@ export function ManualEntryForm() {
         <Select aria-label="카테고리" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">자동</option>
           {CATEGORIES.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
+        </Select>
+        <Select aria-label="결제수단" value={payment} onChange={(e) => setPayment(e.target.value)}>
+          {paymentOptions(methods.map((m) => m.method)).map((m) => (
+            <option key={m} value={m}>{paymentLabel(m, names)}</option>
+          ))}
+          <option value="">미지정</option>
         </Select>
         <Button disabled={!canSubmit}>추가</Button>
         <Button variant="text" type="button" onClick={() => setOpen(false)}>닫기</Button>

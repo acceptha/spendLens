@@ -13,9 +13,16 @@ type Props = {
   setCategories: (cs: string[]) => void;
   search: string;
   setSearch: (s: string) => void;
+  /** 결제수단 필터 — options를 주면 드롭다운이 나온다. */
+  paymentMethod?: string | null;
+  setPaymentMethod?: (m: string | null) => void;
+  paymentOptions?: { value: string; label: string }[];
 };
 
-export function FilterBar({ month, setMonth, categories, setCategories, search, setSearch }: Props) {
+export function FilterBar({
+  month, setMonth, categories, setCategories, search, setSearch,
+  paymentMethod = null, setPaymentMethod, paymentOptions,
+}: Props) {
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
@@ -58,7 +65,20 @@ export function FilterBar({ month, setMonth, categories, setCategories, search, 
             </option>
           ))}
         </Select>
-  
+
+        {paymentOptions && setPaymentMethod && (
+          <Select
+            value={paymentMethod ?? ""}
+            onChange={(e) => setPaymentMethod(e.target.value || null)}
+            aria-label="결제수단 선택"
+          >
+            <option value="">전체 결제수단</option>
+            {paymentOptions.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </Select>
+        )}
+
         <details ref={detailsRef} className="relative">
           <summary className="cursor-pointer text-sm text-label-alt px-2 py-1 border border-line-strong rounded list-none">
             카테고리 ({categories.length})

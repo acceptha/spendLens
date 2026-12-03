@@ -14,6 +14,10 @@ import {
   fetchByDay,
   fetchCashflowByMonth,
   fetchByEssential,
+  fetchByPaymentMethod,
+  fetchPaymentMethods,
+  patchPaymentMethod,
+  putPaymentMethodName,
   fetchTopMerchants,
   fetchInsight,
   generateInsight,
@@ -36,6 +40,7 @@ export const TXN_PAGE_SIZE = 200;
 export type TxnFilters = {
   month?: string;
   date?: string;
+  paymentMethod?: string;
   category?: string[];
   search?: string;
   limit: number;
@@ -53,7 +58,9 @@ export const qk = {
     topMerchants: (month: string, limit: number) =>
       ["dashboard", "topMerchants", month, limit] as const,
     byEssential: (month: string) => ["dashboard", "byEssential", month] as const,
+    byPaymentMethod: (month: string) => ["dashboard", "byPaymentMethod", month] as const,
   },
+  paymentMethods: () => ["paymentMethods"] as const,
   insight: (month: string) => ["insight", month] as const,
   budget: (month: string) => ["budget", month] as const,
   report: (month: string | undefined) => ["report", month ?? "default"] as const,
@@ -126,6 +133,20 @@ export function useTopMerchants(month: string | undefined, limit: number) {
   });
 }
 
+export function useByPaymentMethod(month: string | undefined) {
+  return useQuery({
+    queryKey: qk.dashboard.byPaymentMethod(month ?? ""),
+    queryFn: () => fetchByPaymentMethod(month!),
+    enabled: !!month,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** 사용자의 결제수단 목록(거래에 쓰인 것)과 이름. */
+export function usePaymentMethods() {
+  return useQuery({ queryKey: qk.paymentMethods(), queryFn: fetchPaymentMethods });
+}
+
 export function useByEssential(month: string | undefined) {
   return useQuery({
     queryKey: qk.dashboard.byEssential(month ?? ""),
@@ -164,7 +185,7 @@ export function invalidateTxnDerived(
   qc: ReturnType<typeof useQueryClient>,
   { months = false }: { months?: boolean } = {},
 ): void {
-  const keys = ["transactions", "dashboard", "insight", "budget", "report"];
+  const keys = ["transactions", "dashboard", "insight", "budget", "report", "paymentMethods"];
   if (months) keys.push("months");
   for (const key of keys) qc.invalidateQueries({ queryKey: [key] });
 }
@@ -243,6 +264,45 @@ export function useEssentialOverride() {
       if (qc.isMutating({ mutationKey: ESSENTIAL_MUTATION_KEY }) === 1) {
         invalidateTxnDerived(qc);
       }
+    },
+  });
+}
+
+const PAYMENT_MUTATION_KEY = ["override-payment-method"] as const;
+
+/** 거래의 결제수단 지정. method=null이면 자동값으로 되돌린다(자동값은 서버만 알므로 재조회로 반영). */
+export function usePaymentMethodOverride() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: PAYMENT_MUTATION_KEY,
+    mutationFn: ({ id, method }: { id: string; method: string | null }) =>
+      patchPaymentMethod(id, method),
+    onMutate: async ({ id, method }) => {
+      await qc.cancelQueries({ queryKey: ["transactions"] });
+      const patch: Partial<TransactionRow> = { payment_method_override: method };
+      if (method !== null) patch.payment_method = method;
+      return { snapshots: patchTxnCaches(qc, id, patch) };
+    },
+    onError: (_err, _vars, context) => {
+      rollbackTxnCaches(qc, context?.snapshots);
+    },
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: PAYMENT_MUTATION_KEY }) === 1) {
+        invalidateTxnDerived(qc);
+      }
+    },
+  });
+}
+
+/** 결제수단(카드)에 이름 붙이기. 이름은 목록·칩·대시보드에 모두 쓰인다. */
+export function useSavePaymentMethodName() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ method, name }: { method: string; name: string | null }) =>
+      putPaymentMethodName(method, name),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.paymentMethods() });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }
