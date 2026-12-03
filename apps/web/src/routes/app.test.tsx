@@ -240,11 +240,20 @@ describe("AppPage", () => {
     expect(toast).toHaveTextContent("지원하지 않는 명세서 형식입니다");
   });
 
-  it("keeps upload, manual entry and category management as buttons in the header", async () => {
+  it("keeps the two ways to add transactions as buttons in the header", async () => {
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
     expect(screen.getByRole("button", { name: "명세서 업로드" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "+ 직접 입력" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "카테고리 관리" })).toBeInTheDocument();
+  });
+
+  it("opens category management from the category filter", async () => {
+    renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
+    expect(screen.queryByRole("region", { name: "카테고리 관리" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("카테고리 선택"));
+    fireEvent.click(screen.getByRole("button", { name: "+ 카테고리 추가·관리" }));
+    expect(screen.getByRole("region", { name: "카테고리 관리" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+    expect(screen.queryByRole("region", { name: "카테고리 관리" })).not.toBeInTheDocument();
   });
 
   it("shows the big upload box only when there are no transactions at all", async () => {

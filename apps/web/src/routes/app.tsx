@@ -76,6 +76,7 @@ export function AppPage() {
     };
   }, [paymentMethodsQ.data]);
   const [offer, setOffer] = useState<SameMerchantOffer | null>(null);
+  const [managingCategories, setManagingCategories] = useState(false);
   // 작업 결과 알림(업로드 완료·실패, 일괄 변경) — 하단에 잠깐 떴다 사라진다.
   const [toast, setToast] = useState<{ tone: "positive" | "negative"; text: string } | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
@@ -131,7 +132,6 @@ export function AppPage() {
         )}
         <UploadButton onFile={uploadFile} uploading={upload.isPending} />
         <ManualEntryForm />
-        <CategoryManager />
       </div>
       <FilterBar
         month={month}
@@ -144,8 +144,10 @@ export function AppPage() {
         setPaymentMethod={setPaymentMethod}
         paymentOptions={payment.filterOptions}
         customCategories={customCategories.list}
+        onManageCategories={() => setManagingCategories(true)}
       />
       <div className="max-w-4xl mx-auto p-4 sm:p-8">
+        <CategoryManager open={managingCategories} onClose={() => setManagingCategories(false)} />
         {txnsQuery.isError && (
           <Alert className="mb-4">거래를 불러오는 중 오류가 발생했습니다.</Alert>
         )}

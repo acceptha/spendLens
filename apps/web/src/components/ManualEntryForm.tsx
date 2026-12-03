@@ -38,7 +38,7 @@ export function ManualEntryForm() {
 
   // 버튼은 부모(제목 줄)의 가로 배치에 그대로 놓이고, 폼은 그 아래 한 줄을 다 쓴다.
   const toggle = (
-    <Button variant="text" type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+    <Button variant="outline" type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
       + 직접 입력
     </Button>
   );

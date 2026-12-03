@@ -15,8 +15,7 @@ import { CategoryManager } from "./CategoryManager";
 const PET = { key: "custom:aaaaaaaaaaaa", name: "반려동물" };
 
 async function openManager() {
-  renderWithClient(<CategoryManager />);
-  fireEvent.click(screen.getByRole("button", { name: "카테고리 관리" }));
+  renderWithClient(<CategoryManager open onClose={() => {}} />);
 }
 
 describe("CategoryManager", () => {
@@ -31,10 +30,13 @@ describe("CategoryManager", () => {
   });
 
   it("is collapsed until opened, then lists my categories", async () => {
-    renderWithClient(<CategoryManager />);
+    const onClose = vi.fn();
+    const { rerender } = renderWithClient(<CategoryManager open={false} onClose={onClose} />);
     expect(screen.queryByRole("region", { name: "카테고리 관리" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "카테고리 관리" }));
+    rerender(<CategoryManager open onClose={onClose} />);
     expect(await screen.findByText("반려동물")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+    expect(onClose).toHaveBeenCalled();
   });
 
   it("shows an empty message when nothing was added", async () => {

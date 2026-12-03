@@ -226,7 +226,7 @@ secret = settings.jwt_secret
 | `line` | 테두리 (기본 / `strong` 입력창 / `emphasis` hover) | `border-line` |
 | `negative` · `cautionary` · `positive` · `info` | 상태 (오류 / 주의 / 완료 / 안내) | `text-negative`, `bg-cautionary-fill` |
 
-버튼·입력·알림은 `src/components/ui/`의 공용 컴포넌트를 쓴다: `Button`(variant `solid`/`text`, size, `loading`), `TextField`, `Select`, `Alert`(화면 단위 박스), `ErrorText`(폼 아래 한 줄 오류).
+버튼·입력·알림은 `src/components/ui/`의 공용 컴포넌트를 쓴다: `Button`(variant `solid`/`outline`/`text`, size, `loading`), `TextField`, `Select`, `Alert`(화면 단위 박스), `ErrorText`(폼 아래 한 줄 오류).
 
 - 필요한 토큰·컴포넌트가 없으면 화면에서 임시로 만들지 말고 **먼저** `tailwind.config.js` 또는 `components/ui/`에 추가한 뒤 쓴다. 2번 이상 반복될 때만 추가한다.
 - 보조 글자는 `text-label-alt`까지만 낮춘다 (그보다 어두우면 어두운 배경에서 WCAG AA 4.5:1 미달).
