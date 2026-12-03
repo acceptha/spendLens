@@ -5,6 +5,7 @@ import { categoryLabel, categoryNames, type CustomCategory } from "../lib/catego
 import { Button } from "./ui/Button";
 import { Select } from "./ui/Select";
 import { TextField } from "./ui/TextField";
+import { FIELD } from "./ui/fieldStyles";
 
 type Props = {
   month: string | null;
@@ -53,69 +54,127 @@ export function FilterBar({
     }
   }
 
+  const allKeys = [...CATEGORIES, ...customCategories.map((c) => c.key)];
+  const hasFilter =
+    month !== null || paymentMethod !== null || categories.length > 0 || search !== "";
+
+  function clearAll() {
+    setMonth(null);
+    setPaymentMethod?.(null);
+    setCategories([]);
+    setSearch("");
+  }
+
   return (
     <div className="border-b border-line">
-      <div className="max-w-4xl mx-auto flex flex-wrap gap-2 px-4 sm:px-8 py-4 items-center">
-        <Select
-          value={month ?? ""}
-          onChange={(e) => setMonth(e.target.value || null)}
-          aria-label="월 선택"
-        >
-          <option value="">전체 기간</option>
-          {availableMonths.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </Select>
+      <div className="max-w-4xl mx-auto px-4 sm:px-8 py-4 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 고르는 필터는 왼쪽, 검색은 오른쪽. 좁은 화면에서는 검색이 맨 위 한 줄을 쓴다. */}
+          <div className="relative order-first w-full sm:order-last sm:ml-auto sm:w-60">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-label-alt"
+            >
+              <circle cx="8.5" cy="8.5" r="5.5" />
+              <path d="M13 13l4 4" />
+            </svg>
+            <TextField
+              type="text"
+              placeholder="가맹점 검색"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-8 pr-8"
+              aria-label="검색"
+            />
+            {search !== "" && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="검색어 지우기"
+                className="absolute right-1 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-sm text-label-alt hover:text-label-strong"
+              >
+                ✕
+              </button>
+            )}
+          </div>
 
-        {paymentOptions && setPaymentMethod && (
           <Select
-            value={paymentMethod ?? ""}
-            onChange={(e) => setPaymentMethod(e.target.value || null)}
-            aria-label="결제수단 선택"
+            value={month ?? ""}
+            onChange={(e) => setMonth(e.target.value || null)}
+            aria-label="월 선택"
           >
-            <option value="">전체 결제수단</option>
-            {paymentOptions.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
+            <option value="">전체 기간</option>
+            {availableMonths.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
             ))}
           </Select>
-        )}
 
-        <details ref={detailsRef} className="relative">
-          <summary className="cursor-pointer text-sm text-label-alt px-2 py-1 border border-line-strong rounded list-none">
-            카테고리 ({categories.length})
-          </summary>
-          <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded p-2 z-10 max-h-72 overflow-y-auto whitespace-nowrap">
-            {[...CATEGORIES, ...customCategories.map((c) => c.key)].map((c) => (
-              <label key={c} className="block text-xs text-label hover:bg-surface-hover px-2 py-1 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={categories.includes(c)}
-                  onChange={() => toggleCategory(c)}
-                  className="mr-2"
-                  aria-label={categoryLabel(c, names)}
-                />
+          {paymentOptions && setPaymentMethod && (
+            <Select
+              value={paymentMethod ?? ""}
+              onChange={(e) => setPaymentMethod(e.target.value || null)}
+              aria-label="결제수단 선택"
+            >
+              <option value="">전체 결제수단</option>
+              {paymentOptions.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </Select>
+          )}
+
+          <details ref={detailsRef} className="relative">
+            <summary
+              aria-label={categories.length > 0 ? `카테고리 ${categories.length}개 선택됨` : "카테고리 선택"}
+              className={`${FIELD.sm} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+            >
+              카테고리
+              {categories.length > 0 && (
+                <span className="ml-1 text-primary-label">{categories.length}</span>
+              )}
+              <span aria-hidden="true" className="ml-1.5 text-xs text-label-alt">▾</span>
+            </summary>
+            <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded p-2 z-10 max-h-72 overflow-y-auto whitespace-nowrap">
+              {allKeys.map((c) => (
+                <label key={c} className="block text-xs text-label hover:bg-surface-hover px-2 py-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={categories.includes(c)}
+                    onChange={() => toggleCategory(c)}
+                    className="mr-2"
+                    aria-label={categoryLabel(c, names)}
+                  />
+                  {categoryLabel(c, names)}
+                </label>
+              ))}
+            </div>
+          </details>
+        </div>
+
+        {hasFilter && (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* 선택한 카테고리 — 하나씩 뺄 수 있다. */}
+            {categories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => toggleCategory(c)}
+                aria-label={`${categoryLabel(c, names)} 필터 빼기`}
+                className="rounded border border-line px-2 py-0.5 text-xs text-label hover:border-line-emphasis hover:text-label-strong"
+              >
                 {categoryLabel(c, names)}
-              </label>
+                <span aria-hidden="true" className="ml-1.5 text-label-alt">✕</span>
+              </button>
             ))}
+            <Button variant="text" size="xs" onClick={clearAll}>전체 초기화</Button>
           </div>
-        </details>
-  
-        {categories.length > 0 && (
-          <Button variant="text" size="xs" onClick={() => setCategories([])}>
-            ✕ 카테고리 초기화
-          </Button>
         )}
-  
-        <TextField
-          type="text"
-          placeholder="가맹점 검색"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 min-w-[120px]"
-          aria-label="검색"
-        />
       </div>
     </div>
   );

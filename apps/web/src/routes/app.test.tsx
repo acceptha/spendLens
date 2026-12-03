@@ -67,7 +67,7 @@ describe("AppPage", () => {
     const callsBefore = fetchTransactionsMock.mock.calls.length;
 
     // open the category dropdown and toggle one category
-    fireEvent.click(screen.getByText(/카테고리 \(/));
+    fireEvent.click(screen.getByLabelText("카테고리 선택"));
     fireEvent.click(screen.getByLabelText(FIRST_CATEGORY_LABEL));
 
     // immediate (no 300ms wait) — a new fetch with the category should fire quickly
@@ -125,7 +125,7 @@ describe("AppPage", () => {
     let resolveSecond!: (rows: unknown[]) => void;
     fetchTransactionsMock.mockReturnValueOnce(new Promise((res) => { resolveSecond = res; }));
 
-    fireEvent.click(screen.getByText(/카테고리 \(/));
+    fireEvent.click(screen.getByLabelText("카테고리 선택"));
     fireEvent.click(screen.getByLabelText(FIRST_CATEGORY_LABEL));
 
     // while the new fetch is pending, the OLD row must still be in the DOM (keepPreviousData)
