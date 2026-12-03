@@ -44,54 +44,56 @@ export function FilterBar({ month, setMonth, categories, setCategories, search, 
   }
 
   return (
-    <div className="flex flex-wrap gap-2 p-4 border-b border-line items-center">
-      <Select
-        value={month ?? ""}
-        onChange={(e) => setMonth(e.target.value || null)}
-        aria-label="월 선택"
-      >
-        <option value="">전체 기간</option>
-        {availableMonths.map((m) => (
-          <option key={m} value={m}>
-            {m}
-          </option>
-        ))}
-      </Select>
-
-      <TextField
-        type="text"
-        placeholder="가맹점 검색"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="flex-1 min-w-[120px]"
-        aria-label="검색"
-      />
-
-      <details ref={detailsRef} className="relative">
-        <summary className="cursor-pointer text-sm text-label-alt px-2 py-1 border border-line-strong rounded list-none">
-          카테고리 ({categories.length})
-        </summary>
-        <div className="absolute top-full right-0 mt-1 bg-surface-raised border border-line-strong rounded p-2 z-10 max-h-72 overflow-y-auto whitespace-nowrap">
-          {CATEGORIES.map((c) => (
-            <label key={c} className="block text-xs text-label hover:bg-surface-hover px-2 py-1 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={categories.includes(c)}
-                onChange={() => toggleCategory(c)}
-                className="mr-2"
-                aria-label={categoryLabel(c)}
-              />
-              {categoryLabel(c)}
-            </label>
+    <div className="border-b border-line">
+      <div className="max-w-3xl mx-auto flex flex-wrap gap-2 px-4 sm:px-8 py-4 items-center">
+        <Select
+          value={month ?? ""}
+          onChange={(e) => setMonth(e.target.value || null)}
+          aria-label="월 선택"
+        >
+          <option value="">전체 기간</option>
+          {availableMonths.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
           ))}
-        </div>
-      </details>
-
-      {categories.length > 0 && (
-        <Button variant="text" size="xs" onClick={() => setCategories([])}>
-          ✕ 카테고리 초기화
-        </Button>
-      )}
+        </Select>
+  
+        <details ref={detailsRef} className="relative">
+          <summary className="cursor-pointer text-sm text-label-alt px-2 py-1 border border-line-strong rounded list-none">
+            카테고리 ({categories.length})
+          </summary>
+          <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded p-2 z-10 max-h-72 overflow-y-auto whitespace-nowrap">
+            {CATEGORIES.map((c) => (
+              <label key={c} className="block text-xs text-label hover:bg-surface-hover px-2 py-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={categories.includes(c)}
+                  onChange={() => toggleCategory(c)}
+                  className="mr-2"
+                  aria-label={categoryLabel(c)}
+                />
+                {categoryLabel(c)}
+              </label>
+            ))}
+          </div>
+        </details>
+  
+        {categories.length > 0 && (
+          <Button variant="text" size="xs" onClick={() => setCategories([])}>
+            ✕ 카테고리 초기화
+          </Button>
+        )}
+  
+        <TextField
+          type="text"
+          placeholder="가맹점 검색"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 min-w-[120px]"
+          aria-label="검색"
+        />
+      </div>
     </div>
   );
 }
