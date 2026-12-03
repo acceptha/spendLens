@@ -150,6 +150,7 @@ export function AppPage() {
           <div className={txnsQuery.isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}>
             <TransactionList
               items={txns}
+              truncated={hasMore}
               onCategoryChange={changeCategory}
               onEssentialChange={(id, override) =>
                 essentialOverride.mutate({ id, essentialOverride: override })}
