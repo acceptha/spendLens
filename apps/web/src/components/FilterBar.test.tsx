@@ -164,4 +164,12 @@ describe("FilterBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ 카테고리 추가·관리" }));
     expect(onManageCategories).toHaveBeenCalledTimes(1);
   });
+
+  it("marks selected category chips with the category's color", () => {
+    setup({ categories: ["coffee", "groceries"] });
+    const color = (name: string) =>
+      screen.getByRole("button", { name }).querySelector("[data-color]")?.getAttribute("data-color");
+    expect(color("커피 필터 빼기")).toBe("amber");
+    expect(color("장보기 필터 빼기")).toBe("lime");
+  });
 });

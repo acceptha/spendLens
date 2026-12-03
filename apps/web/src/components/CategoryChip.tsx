@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { CategoryDot } from "./CategoryDot";
 import {
   BUILTIN_CATEGORIES, categoryLabel, categoryNames, type CustomCategory,
 } from "../lib/categories";
@@ -34,29 +35,32 @@ export function CategoryChip({ effective, isOverridden, onChange, custom = NO_CU
     if (cat !== effective) onChange(cat);
   }
 
-  const bg = effective === "unknown" ? "bg-zinc-700" : "bg-blue-700";
+  // 사용자가 직접 고친 거래는 이름 뒤에 • 표시.
   const dot = isOverridden ? "•" : "";
 
   return (
     <div ref={ref} className="relative inline-block">
       <button
         onClick={() => setOpen((v) => !v)}
-        className={`${bg} text-label-strong text-xs px-2 py-0.5 rounded`}
+        className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-surface-raised px-2 py-0.5 text-xs text-label-strong hover:border-line-emphasis"
         aria-label={`카테고리: ${categoryLabel(effective, names)}`}
       >
-        {categoryLabel(effective, names)}{dot} ▾
+        <CategoryDot category={effective} custom={custom} />
+        <span>{categoryLabel(effective, names)}{dot}</span>
+        <span aria-hidden="true" className="text-label-alt">▾</span>
       </button>
       {open && (
-        <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded shadow-lg z-10 max-h-60 overflow-y-auto">
+        <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded shadow-lg z-10 max-h-60 overflow-y-auto overflow-x-hidden">
           {[...CATEGORIES, ...custom.map((c) => c.key)].map((c) => (
             <button
               key={c}
               onClick={() => pick(c)}
-              className={`block w-full text-left px-3 py-1 text-xs hover:bg-surface-hover whitespace-nowrap ${
+              className={`flex w-full items-center gap-2 text-left pl-3 pr-6 py-1 text-xs hover:bg-surface-hover whitespace-nowrap ${
                 c === effective ? "text-primary-label" : "text-label"
               }`}
             >
-              {c === effective ? "✓ " : "  "}{categoryLabel(c, names)}
+              <CategoryDot category={c} custom={custom} />
+              <span>{c === effective ? "✓ " : ""}{categoryLabel(c, names)}</span>
             </button>
           ))}
         </div>

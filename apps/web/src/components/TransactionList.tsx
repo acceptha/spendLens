@@ -1,5 +1,6 @@
 import type { TransactionRow } from "../lib/api";
 import { CategoryChip } from "./CategoryChip";
+import { CategoryDot } from "./CategoryDot";
 import { EssentialToggle } from "./EssentialToggle";
 import { PaymentChip } from "./PaymentChip";
 import { categoryLabel, categoryNames, type CustomCategory } from "../lib/categories";
@@ -116,7 +117,10 @@ export function TransactionList({
                 onChange={(newCat) => onCategoryChange(t.id, newCat)}
               />
             ) : (
-              <span>[{categoryLabel(t.effective_category ?? t.category, names)}]</span>
+              <span className="inline-flex items-center gap-1.5">
+                <CategoryDot category={t.effective_category ?? t.category} custom={customCategories} />
+                <span>[{categoryLabel(t.effective_category ?? t.category, names)}]</span>
+              </span>
             )}
             {onEssentialChange && (
               <EssentialToggle

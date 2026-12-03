@@ -1,21 +1,18 @@
 import { useState } from "react";
 import { Card, LineChart, Title } from "@tremor/react";
 import { categoryLabel } from "../lib/categories";
+import { categoryColor } from "../lib/categoryColors";
+import { CategoryDot } from "./CategoryDot";
 import { formatWon } from "../lib/format";
 import { useCategoryTrend, useCustomCategories } from "../lib/queries";
 
-// 데이터 표현 색(Tremor) — 카테고리 순서(합이 큰 순)대로 고정 배정해, 선택을 바꿔도 색이 유지된다.
-const COLORS = [
-  "cyan", "amber", "rose", "lime", "violet", "orange", "blue", "fuchsia", "emerald", "indigo",
-  "yellow", "pink", "teal", "sky", "purple", "green", "red", "slate", "gray",
-];
 const DEFAULT_SELECTED = 3;
 const MAX_SELECTED = 6;
 
 /** 대시보드: 카테고리를 골라 최근 몇 달의 월별 지출을 본다. */
 export function CategoryTrendCard({ lastN = 6 }: { lastN?: number }) {
   const query = useCategoryTrend(lastN);
-  const { names } = useCustomCategories();
+  const { names, list: custom } = useCustomCategories();
   // 고르기 전엔 null → 합이 큰 상위 카테고리를 따른다(파생값).
   const [picked, setPicked] = useState<string[] | null>(null);
 
@@ -56,12 +53,13 @@ export function CategoryTrendCard({ lastN = 6 }: { lastN?: number }) {
                   aria-pressed={on}
                   disabled={!on && full}
                   onClick={() => toggle(s.category)}
-                  className={`text-xs px-2 py-1 rounded border disabled:opacity-50 ${
+                  className={`inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded border disabled:opacity-50 ${
                     on
                       ? "border-primary text-primary-label bg-surface-raised"
                       : "border-line text-label-alt hover:border-line-emphasis hover:text-label-strong"
                   }`}
                 >
+                  <CategoryDot category={s.category} custom={custom} />
                   {on ? "✓ " : ""}{categoryLabel(s.category, names)}
                 </button>
               );
@@ -81,7 +79,7 @@ export function CategoryTrendCard({ lastN = 6 }: { lastN?: number }) {
                 }))}
                 index="month"
                 categories={shown.map((s) => categoryLabel(s.category, names))}
-                colors={shown.map((s) => COLORS[series.indexOf(s) % COLORS.length])}
+                colors={shown.map((s) => categoryColor(s.category, custom))}
                 valueFormatter={formatWon}
                 yAxisWidth={88}
                 intervalType="preserveStartEnd"
