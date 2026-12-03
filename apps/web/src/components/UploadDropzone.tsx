@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "./ui/Button";
 
 const ACCEPT = ".xlsx,.xls";
 
@@ -27,19 +26,6 @@ function FileInput({ inputRef, onFile, uploading, label }: PickProps & {
         e.target.value = ""; // 같은 파일을 다시 골라도 change가 뜨게
       }}
     />
-  );
-}
-
-/** 제목 줄에 두는 업로드 버튼 — 누르면 파일 선택 창이 열린다. */
-export function UploadButton({ onFile, uploading = false }: PickProps) {
-  const ref = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <Button type="button" loading={uploading} onClick={() => ref.current?.click()}>
-        {uploading ? "업로드 중…" : "명세서 업로드"}
-      </Button>
-      <FileInput inputRef={ref} onFile={onFile} uploading={uploading} label="명세서 파일" />
-    </>
   );
 }
 
@@ -115,9 +101,13 @@ function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes("Files");
 }
 
-/** 화면 어디에든 파일을 끌어다 놓으면 업로드한다. 끌고 있는 동안 화면 전체에 안내를 띄운다. */
-export function PageFileDrop({ onFile, uploading = false }: PickProps) {
-  const [dragging, setDragging] = useState(false);
+/** 제목 줄의 업로드 자리. 누르면 파일 선택 창이 열리고, 파일을 끌어다 놓아도 된다는 것을
+ *  점선 테두리와 안내 문구로 보여준다. 파일을 화면으로 끌고 들어오면 강조되고,
+ *  이 상자가 아니라 화면 어디에 놓아도 업로드한다. */
+export function UploadTarget({ onFile, uploading = false }: PickProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false); // 파일을 화면 위로 끌고 있다
+  const [over, setOver] = useState(false); // 그 파일이 이 상자 위에 있다
   // 최신 props를 리스너에서 읽는다 — 리스너를 매 렌더마다 다시 달지 않기 위해.
   const latest = useRef({ onFile, uploading });
   latest.current = { onFile, uploading };
@@ -142,6 +132,7 @@ export function PageFileDrop({ onFile, uploading = false }: PickProps) {
       e.preventDefault();
       depth = 0;
       setDragging(false);
+      setOver(false);
       const file = e.dataTransfer?.files[0];
       if (file && !latest.current.uploading) latest.current.onFile(file);
     }
@@ -157,18 +148,57 @@ export function PageFileDrop({ onFile, uploading = false }: PickProps) {
     };
   }, []);
 
-  if (!dragging) return null;
+  const active = dragging && !uploading;
+  const tone = !active
+    ? "border-line-strong text-label hover:border-line-emphasis hover:text-label-strong"
+    : over
+      ? "border-primary bg-primary text-label-strong"
+      : "border-primary text-primary-label";
+  const hint = uploading
+    ? "끝나면 다시 올릴 수 있어요"
+    : active ? "여기에 놓으세요" : "파일을 여기로 끌어다 놓기";
+
   return (
-    <div
-      data-testid="page-drop-overlay"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-surface/80 p-6 pointer-events-none"
-    >
-      <div className="rounded border-2 border-dashed border-primary px-8 py-10 text-center bg-surface-raised">
-        <p className="text-lg text-label-strong">
-          {uploading ? "업로드가 끝난 뒤 다시 올려주세요" : "여기에 놓으면 업로드합니다"}
-        </p>
-        <p className="mt-1 text-sm text-label-alt">명세서 엑셀(.xlsx · .xls)</p>
-      </div>
-    </div>
+    <>
+      <button
+        type="button"
+        aria-label={uploading ? "업로드 중…" : "명세서 업로드"}
+        aria-busy={uploading || undefined}
+        disabled={uploading}
+        data-drop-state={active ? (over ? "over" : "ready") : "idle"}
+        onClick={() => inputRef.current?.click()}
+        // 놓기(drop)는 window 리스너가 처리한다 — 여기서는 "상자 위에 있다"는 표시만.
+        onDragEnter={() => setOver(true)}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+        }}
+        className={`inline-flex items-center gap-2 rounded border border-dashed px-3 py-1.5 text-sm transition-colors disabled:opacity-60 ${tone}`}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-4 w-4 shrink-0"
+        >
+          <path d="M10 13V4M6.5 7.5L10 4l3.5 3.5M4 13v2.5h12V13" />
+        </svg>
+        <span className="font-medium whitespace-nowrap">
+          {uploading ? "업로드 중…" : "명세서 업로드"}
+        </span>
+        {/* 끌어다 놓기가 없는 좁은 화면(휴대폰)에서는 안내를 숨긴다. */}
+        <span
+          className={`hidden sm:inline text-xs whitespace-nowrap ${
+            active && over ? "text-label-strong" : active ? "text-primary-label" : "text-label-alt"
+          }`}
+        >
+          {hint}
+        </span>
+      </button>
+      <FileInput inputRef={inputRef} onFile={onFile} uploading={uploading} label="명세서 파일" />
+    </>
   );
 }
