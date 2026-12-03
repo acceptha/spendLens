@@ -80,14 +80,19 @@ export function TransactionList({
     return (
       <tr key={t.id} role="row" className={ROW_CLS}>
         <td role="cell" className={`${CELL_CLS} col-start-1 row-start-1 whitespace-nowrap tabular-nums`}>
-          {newDay ? (
-            <span className="text-label-strong">{dayLabel(t.txn_date)}</span>
-          ) : (
-            <span className="sr-only">{dayLabel(t.txn_date)}</span>
-          )}
-          {t.txn_time && (
-            <span className="block text-xs text-label-alt">{t.txn_time.slice(0, 5)}</span>
-          )}
+          {/* 넓은 화면: 날짜 옆에 시각. 날짜 자리는 폭을 고정해 날짜가 생략된 줄도 시각이 같은 위치에 온다. */}
+          <span className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+            <span className="sm:inline-block sm:w-12 sm:shrink-0">
+              {newDay ? (
+                <span className="text-label-strong">{dayLabel(t.txn_date)}</span>
+              ) : (
+                <span className="sr-only">{dayLabel(t.txn_date)}</span>
+              )}
+            </span>
+            {t.txn_time && (
+              <span className="text-xs text-label-alt">{t.txn_time.slice(0, 5)}</span>
+            )}
+          </span>
         </td>
         <td role="cell" className={`${CELL_CLS} col-start-2 row-start-1 min-w-0 break-words`}>
           {t.merchant_raw}
@@ -159,13 +164,13 @@ export function TransactionList({
       <table role="table" aria-label={caption} className="block sm:table sm:table-fixed w-full text-sm">
         <thead role="rowgroup" className="hidden sm:table-header-group text-xs text-label-alt">
           <tr role="row">
-            <th role="columnheader" scope="col" className={`${TH_CLS} w-[4.5rem]`}>날짜</th>
+            <th role="columnheader" scope="col" className={`${TH_CLS} w-28`}>날짜</th>
             <th role="columnheader" scope="col" className={TH_CLS}>가맹점</th>
             <th role="columnheader" scope="col" className={`${TH_CLS} ${onEssentialChange ? "w-[13.5rem]" : "w-28"}`}>카테고리</th>
             <th role="columnheader" scope="col" className={`${TH_CLS} w-36`}>결제수단</th>
-            <th role="columnheader" scope="col" className={`${TH_CLS} w-32 text-right`}>금액</th>
+            <th role="columnheader" scope="col" className={`${TH_CLS} w-28 text-right`}>금액</th>
             {onDelete && (
-              <th role="columnheader" scope="col" className={`${TH_CLS} w-14`}>
+              <th role="columnheader" scope="col" className={`${TH_CLS} w-12`}>
                 <span className="sr-only">삭제</span>
               </th>
             )}
