@@ -74,7 +74,7 @@ describe("FilterBar", () => {
         setSearch={() => {}}
       />,
     );
-    fireEvent.click(screen.getByText(/카테고리 \(1\)/));
+    fireEvent.click(screen.getByLabelText("카테고리 1개 선택됨"));
     const checkbox = screen.getByLabelText("점심");
     fireEvent.click(checkbox);
     expect(setCategories).toHaveBeenCalledWith(["coffee", "lunch"]);
@@ -93,8 +93,60 @@ describe("FilterBar", () => {
         customCategories={[{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }]}
       />,
     );
-    fireEvent.click(screen.getByText(/카테고리 \(0\)/));
+    fireEvent.click(screen.getByLabelText("카테고리 선택"));
     fireEvent.click(screen.getByLabelText("반려동물"));
     expect(setCategories).toHaveBeenCalledWith(["custom:aaaaaaaaaaaa"]);
+  });
+
+  function setup(over: Partial<Parameters<typeof FilterBar>[0]> = {}) {
+    const props = {
+      month: null, setMonth: vi.fn(), categories: [] as string[], setCategories: vi.fn(),
+      search: "", setSearch: vi.fn(), paymentMethod: null, setPaymentMethod: vi.fn(),
+      paymentOptions: [{ value: "cash", label: "현금" }], ...over,
+    };
+    render(<FilterBar {...props} />);
+    return props;
+  }
+
+  it("shows the clear-search button only while there is a search term", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "검색어 지우기" })).not.toBeInTheDocument();
+  });
+
+  it("clears the search term with the ✕ button", () => {
+    const props = setup({ search: "스타벅스" });
+    fireEvent.click(screen.getByRole("button", { name: "검색어 지우기" }));
+    expect(props.setSearch).toHaveBeenCalledWith("");
+  });
+
+  it("shows each selected category as a chip that removes just that one", () => {
+    const props = setup({
+      categories: ["coffee", "custom:aaaaaaaaaaaa"],
+      customCategories: [{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }],
+    });
+    expect(screen.getByRole("button", { name: "반려동물 필터 빼기" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "커피 필터 빼기" }));
+    expect(props.setCategories).toHaveBeenCalledWith(["custom:aaaaaaaaaaaa"]);
+  });
+
+  it("offers 전체 초기화 only when a filter is set, and it resets every filter", () => {
+    const { unmount } = render(
+      <FilterBar month={null} setMonth={() => {}} categories={[]} setCategories={() => {}}
+        search="" setSearch={() => {}} />,
+    );
+    expect(screen.queryByRole("button", { name: "전체 초기화" })).not.toBeInTheDocument();
+    unmount();
+
+    const props = setup({ month: "2026-05", categories: ["coffee"], search: "a", paymentMethod: "cash" });
+    fireEvent.click(screen.getByRole("button", { name: "전체 초기화" }));
+    expect(props.setMonth).toHaveBeenCalledWith(null);
+    expect(props.setPaymentMethod).toHaveBeenCalledWith(null);
+    expect(props.setCategories).toHaveBeenCalledWith([]);
+    expect(props.setSearch).toHaveBeenCalledWith("");
+  });
+
+  it("shows 전체 초기화 for a month-only filter too", () => {
+    setup({ month: "2026-05" });
+    expect(screen.getByRole("button", { name: "전체 초기화" })).toBeInTheDocument();
   });
 });
