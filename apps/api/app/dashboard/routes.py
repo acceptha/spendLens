@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
@@ -33,6 +34,13 @@ class CashflowBucket(BaseModel):
     month: str
     expense: Decimal
     income: Decimal
+
+
+class DayBucket(BaseModel):
+    date: date
+    expense: Decimal
+    income: Decimal
+    count: int
 
 
 class MerchantBucket(BaseModel):
@@ -71,6 +79,19 @@ async def get_by_category(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="INVALID_MONTH_FORMAT") from exc
     return [CategoryBucket(**r) for r in rows]
+
+
+@router.get("/by-day", response_model=list[DayBucket], summary="달력용 일별 지출·수입")
+async def get_by_day(
+    month: str,
+    user_id: UUID = Depends(current_user_id),  # noqa: B008
+) -> list[DayBucket]:
+    try:
+        async with acquire() as conn:
+            rows = await service.by_day(conn, user_id, month)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="INVALID_MONTH_FORMAT") from exc
+    return [DayBucket(**r) for r in rows]
 
 
 @router.get("/cashflow-by-month", response_model=list[CashflowBucket])

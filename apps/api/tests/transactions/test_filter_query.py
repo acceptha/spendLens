@@ -53,6 +53,21 @@ async def test_filter_by_month(test_db_pool):
         assert body[0]["merchant_raw"] == "A"
 
 
+async def test_filter_by_single_date(test_db_pool):
+    async with await _client() as ac:
+        token, email = await _signup_and_token(ac)
+        async with test_db_pool.acquire() as conn:
+            await _seed_txn(conn, email, txn_date="2026-05-01", amount=1000, merchant="A")
+            await _seed_txn(conn, email, txn_date="2026-05-02", amount=2000, merchant="B")
+            await _seed_txn(conn, email, txn_date="2026-05-02", amount=3000, merchant="C")
+        h = {"Authorization": f"Bearer {token}"}
+        r = await ac.get("/transactions?date=2026-05-02", headers=h)
+        bad = await ac.get("/transactions?date=2026-13-40", headers=h)
+    assert r.status_code == 200
+    assert sorted(t["merchant_raw"] for t in r.json()) == ["B", "C"]
+    assert bad.status_code == 422
+
+
 async def test_filter_by_category(test_db_pool):
     async with await _client() as ac:
         token, email = await _signup_and_token(ac)

@@ -11,6 +11,7 @@ import {
   fetchMonths,
   fetchSummary,
   fetchByCategory,
+  fetchByDay,
   fetchCashflowByMonth,
   fetchByEssential,
   fetchTopMerchants,
@@ -34,6 +35,7 @@ export const TXN_PAGE_SIZE = 200;
 
 export type TxnFilters = {
   month?: string;
+  date?: string;
   category?: string[];
   search?: string;
   limit: number;
@@ -46,6 +48,7 @@ export const qk = {
   dashboard: {
     summary: (month: string) => ["dashboard", "summary", month] as const,
     byCategory: (month: string) => ["dashboard", "byCategory", month] as const,
+    byDay: (month: string) => ["dashboard", "byDay", month] as const,
     cashflow: (lastN: number) => ["dashboard", "cashflow", lastN] as const,
     topMerchants: (month: string, limit: number) =>
       ["dashboard", "topMerchants", month, limit] as const,
@@ -66,6 +69,16 @@ export function useTransactions(filters: TxnFilters) {
   });
 }
 
+/** 하루치 거래(달력에서 날짜를 눌렀을 때). 날짜가 없으면 요청하지 않는다. */
+export function useDayTransactions(date: string | null) {
+  const filters: TxnFilters = { date: date ?? "", limit: TXN_PAGE_SIZE };
+  return useQuery({
+    queryKey: qk.transactions(filters),
+    queryFn: () => fetchTransactions(filters),
+    enabled: !!date,
+  });
+}
+
 export function useMonths() {
   return useQuery({ queryKey: qk.months(), queryFn: fetchMonths });
 }
@@ -74,6 +87,15 @@ export function useSummary(month: string | undefined) {
   return useQuery({
     queryKey: qk.dashboard.summary(month ?? ""),
     queryFn: () => fetchSummary(month!),
+    enabled: !!month,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useByDay(month: string | undefined) {
+  return useQuery({
+    queryKey: qk.dashboard.byDay(month ?? ""),
+    queryFn: () => fetchByDay(month!),
     enabled: !!month,
     placeholderData: keepPreviousData,
   });
