@@ -18,6 +18,9 @@ from app.transactions.schemas import (
     ApplyToMerchantResponse,
     EssentialPatchRequest,
     ManualTransactionRequest,
+    PaymentMethodNameRequest,
+    PaymentMethodOut,
+    PaymentMethodPatchRequest,
     TransactionOut,
     TransactionPatchRequest,
     TransactionPatchResponse,
@@ -27,11 +30,14 @@ from app.transactions.service import (
     apply_category_to_merchant,
     insert_manual,
     insert_transactions,
+    list_payment_methods,
     remove_transaction,
     same_merchant_pending,
+    set_payment_method_name,
     today_kst,
     update_category,
     update_essential,
+    update_payment_method,
 )
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -53,7 +59,9 @@ _TXN_COLUMNS = """
     effective_category,
     essential_override,
     COALESCE(essential_override, effective_category = ANY({essential_param}::text[]))
-      AS effective_essential
+      AS effective_essential,
+    effective_payment_method AS payment_method,
+    payment_method_override
 """
 
 # 고정 상수끼리만 결합(사용자 입력 없음) → S608 오탐.
@@ -63,6 +71,7 @@ _LIST_SQL = "SELECT " + _TXN_COLUMNS.format(essential_param="$8") + """
       AND ($2::date IS NULL OR (txn_date >= $2 AND txn_date < $3))
       AND ($4::text[] IS NULL OR effective_category = ANY($4))
       AND ($5::text IS NULL OR merchant_raw ILIKE '%' || $5 || '%')
+      AND ($9::text IS NULL OR effective_payment_method = $9)
     ORDER BY txn_date DESC, txn_time DESC NULLS LAST, created_at DESC, id
     LIMIT $6 OFFSET $7
 """  # noqa: S608
@@ -182,6 +191,7 @@ async def list_transactions(
     date: datetime.date | None = None,
     category: str | None = None,
     search: str | None = None,
+    payment_method: str | None = None,
     limit: int = 50,
     offset: int = 0,
     user_id: UUID = Depends(current_user_id),  # noqa: B008
@@ -212,9 +222,42 @@ async def list_transactions(
             _LIST_SQL,
             user_id, month_from, month_to, categories,
             _escape_like(search) if search else None, limit, offset,
-            list(ESSENTIAL_CATEGORIES),
+            list(ESSENTIAL_CATEGORIES), payment_method or None,
         )
     return [TransactionOut(**dict(r)) for r in rows]
+
+
+@router.get("/payment-methods", response_model=list[PaymentMethodOut],
+            summary="사용자의 거래에 쓰인 결제수단과 이름")
+async def get_payment_methods(
+    user_id: UUID = Depends(current_user_id),  # noqa: B008
+) -> list[PaymentMethodOut]:
+    async with acquire() as conn:
+        rows = await list_payment_methods(conn, user_id)
+    return [PaymentMethodOut(**r) for r in rows]
+
+
+@router.put("/payment-methods/name", status_code=204, summary="결제수단(카드)에 이름 붙이기")
+async def put_payment_method_name(
+    req: PaymentMethodNameRequest,
+    user_id: UUID = Depends(current_user_id),  # noqa: B008
+) -> None:
+    async with acquire() as conn:
+        await set_payment_method_name(conn, user_id, req.method, req.name)
+
+
+@router.patch("/{transaction_id}/payment-method", status_code=204)
+async def patch_transaction_payment_method(
+    transaction_id: UUID,
+    req: PaymentMethodPatchRequest,
+    user_id: UUID = Depends(current_user_id),  # noqa: B008
+) -> None:
+    async with acquire() as conn:
+        updated = await update_payment_method(
+            conn, user_id, transaction_id, req.payment_method
+        )
+    if not updated:
+        raise HTTPException(status_code=404, detail="NOT_FOUND")
 
 
 @router.patch("/{transaction_id}", response_model=TransactionPatchResponse)
@@ -294,6 +337,7 @@ async def create_transaction(
         txn_id = await insert_manual(
             conn, user_id, txn_date=req.txn_date, amount=amount,
             merchant=req.merchant, category=category,
+            payment_method=req.payment_method,
         )
         row = await conn.fetchrow(_ONE_SQL, txn_id, list(ESSENTIAL_CATEGORIES))
     return TransactionOut(**dict(row))

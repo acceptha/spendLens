@@ -153,6 +153,32 @@ async def by_day(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[di
     ]
 
 
+async def by_payment_method(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
+    """결제수단별(카드별·현금·계좌이체) 지출. 기준은 summary와 같다(취소 상계, 이체·저축 제외).
+
+    취소가 원거래와 다른 달에 떨어져 합계가 0 이하인 결제수단은 숨긴다(by_category와 같음).
+    """
+    start, end = month_range(month)
+    rows = await conn.fetch(
+        f"""
+        SELECT t.effective_payment_method AS method,
+               n.name,
+               SUM(t.amount)::numeric AS amount,
+               COUNT(*) FILTER (WHERE t.amount > 0) AS count
+        FROM transactions t
+        LEFT JOIN payment_method_names n
+          ON n.user_id = t.user_id AND n.method = t.effective_payment_method
+        WHERE t.user_id = $1 AND t.txn_date >= $2 AND t.txn_date < $3
+          AND {SPEND_SQL.format(ns="$4")}
+        GROUP BY t.effective_payment_method, n.name
+        HAVING SUM(t.amount) > 0
+        ORDER BY amount DESC
+        """,  # noqa: S608
+        user_id, start, end, list(NON_SPENDING_CATEGORIES),
+    )
+    return [dict(r) for r in rows]
+
+
 async def by_essential(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
     start, end = month_range(month)
     # 이체/저축(성격 불명·비소비)은 필수/비필수 지출 분석에서 제외(effective 카테고리 기준 —

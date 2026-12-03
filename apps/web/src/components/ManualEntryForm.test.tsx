@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { renderWithClient } from "../test/renderWithClient";
 
-const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
-vi.mock("../lib/api", () => ({ createTransaction: createMock, api: {} }));
+const { createMock, methodsMock } = vi.hoisted(() => ({ createMock: vi.fn(), methodsMock: vi.fn() }));
+vi.mock("../lib/api", () => ({
+  createTransaction: createMock, fetchPaymentMethods: methodsMock, api: {},
+}));
 vi.mock("../lib/month", () => ({ todayKST: () => "2026-10-20", currentMonthKST: () => "2026-10" }));
 
 import { ManualEntryForm } from "./ManualEntryForm";
@@ -14,7 +16,12 @@ function open() {
 }
 
 describe("ManualEntryForm", () => {
-  beforeEach(() => createMock.mockReset().mockResolvedValue({ id: "n1" }));
+  beforeEach(() => {
+    createMock.mockReset().mockResolvedValue({ id: "n1" });
+    methodsMock.mockReset().mockResolvedValue([
+      { method: "card:woori:6247", name: "생활비 카드", count: 3 },
+    ]);
+  });
 
   it("submits an expense with today's date and auto category by default", async () => {
     open();
@@ -23,6 +30,7 @@ describe("ManualEntryForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     await waitFor(() => expect(createMock).toHaveBeenCalledWith({
       kind: "expense", txn_date: "2026-10-20", amount: 4500, merchant: "동네 분식", category: null,
+      payment_method: "cash", // 직접 입력의 기본 결제수단은 현금
     }));
     expect(await screen.findByText("추가됨")).toBeInTheDocument();
     expect(screen.getByLabelText("금액")).toHaveValue("");
@@ -39,7 +47,21 @@ describe("ManualEntryForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     await waitFor(() => expect(createMock).toHaveBeenCalledWith({
       kind: "income", txn_date: "2026-10-01", amount: 50000, merchant: "용돈", category: "etc",
+      payment_method: "cash",
     }));
+  });
+
+  it("submits the chosen payment method, offering the user's named cards", async () => {
+    open();
+    const select = screen.getByLabelText("결제수단");
+    await screen.findByRole("option", { name: "생활비 카드" });
+    fireEvent.change(select, { target: { value: "card:woori:6247" } });
+    fireEvent.change(screen.getByLabelText("금액"), { target: { value: "12000" } });
+    fireEvent.change(screen.getByLabelText("내용"), { target: { value: "약국" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ payment_method: "card:woori:6247" }),
+    ));
   });
 
   it("blocks submit until amount and description are filled", () => {

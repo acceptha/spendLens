@@ -12,6 +12,7 @@ vi.mock("../lib/api", () => ({
   fetchCashflowByMonth: vi.fn().mockResolvedValue([]),
   fetchByEssential: vi.fn().mockResolvedValue([]),
   fetchTopMerchants: vi.fn().mockResolvedValue([]),
+  fetchByPaymentMethod: vi.fn().mockResolvedValue([]),
   fetchBudgetStatus: vi.fn().mockResolvedValue({
     month: "", is_current: true, days_elapsed: 1, days_in_month: 30, items: [],
   }),

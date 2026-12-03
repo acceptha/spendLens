@@ -1,7 +1,9 @@
 import type { TransactionRow } from "../lib/api";
 import { CategoryChip } from "./CategoryChip";
 import { EssentialToggle } from "./EssentialToggle";
+import { PaymentChip } from "./PaymentChip";
 import { categoryLabel } from "../lib/categories";
+import type { PaymentNames } from "../lib/paymentMethods";
 
 // W3: TransactionRow는 lib/api.ts의 단일 타입 — 여기선 re-export로 backward-compat
 export type Txn = TransactionRow;
@@ -11,9 +13,17 @@ type Props = {
   onCategoryChange?: (id: string, newCategory: string) => void;
   onEssentialChange?: (id: string, override: boolean | null) => void;
   onDelete?: (id: string) => void;
+  /** 결제수단 칩 — 주면 거래마다 결제수단을 보여주고 바꿀 수 있다. */
+  payment?: {
+    options: string[];
+    names: PaymentNames;
+    onChange: (id: string, method: string | null) => void;
+  };
 };
 
-export function TransactionList({ items, onCategoryChange, onEssentialChange, onDelete }: Props) {
+export function TransactionList({
+  items, onCategoryChange, onEssentialChange, onDelete, payment,
+}: Props) {
   return (
     <ul className="space-y-2" data-testid="txn-list">
       {items.map((t) => (
@@ -28,7 +38,7 @@ export function TransactionList({ items, onCategoryChange, onEssentialChange, on
             </span>
             <span className="font-mono whitespace-nowrap shrink-0">{Number(t.amount).toLocaleString()}원</span>
           </div>
-          <div className="text-xs text-label-alt mt-1 flex items-center gap-2">
+          <div className="text-xs text-label-alt mt-1 flex flex-wrap items-center gap-2">
             {onCategoryChange ? (
               <CategoryChip
                 effective={t.effective_category}
@@ -38,7 +48,17 @@ export function TransactionList({ items, onCategoryChange, onEssentialChange, on
             ) : (
               <span>[{categoryLabel(t.effective_category ?? t.category)}]</span>
             )}
-            {t.card_last4 && <span>· ****-{t.card_last4}</span>}
+            {payment && t.payment_method ? (
+              <PaymentChip
+                method={t.payment_method}
+                isOverridden={t.payment_method_override != null}
+                options={payment.options}
+                names={payment.names}
+                onChange={(m) => payment.onChange(t.id, m)}
+              />
+            ) : (
+              t.card_last4 && <span>· ****-{t.card_last4}</span>
+            )}
             {onEssentialChange && (
               <EssentialToggle
                 override={t.essential_override ?? null}

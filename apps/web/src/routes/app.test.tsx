@@ -9,9 +9,12 @@ import { categoryLabel } from "../lib/categories";
 const FIRST_CATEGORY = CATEGORIES[0]; // "coffee"
 const FIRST_CATEGORY_LABEL = categoryLabel(FIRST_CATEGORY); // "커피"
 
-const { fetchTransactionsMock, patchCategoryMock, applyMock, postMock } = vi.hoisted(() => ({
+const {
+  fetchTransactionsMock, patchCategoryMock, applyMock, postMock,
+  fetchPaymentMethodsMock, patchPaymentMethodMock,
+} = vi.hoisted(() => ({
   fetchTransactionsMock: vi.fn(), patchCategoryMock: vi.fn(), applyMock: vi.fn(),
-  postMock: vi.fn(),
+  postMock: vi.fn(), fetchPaymentMethodsMock: vi.fn(), patchPaymentMethodMock: vi.fn(),
 }));
 vi.mock("../lib/api", () => ({
   fetchTransactions: fetchTransactionsMock,
@@ -21,6 +24,7 @@ vi.mock("../lib/api", () => ({
   fetchInsight: vi.fn(), generateInsight: vi.fn(),
   patchCategory: patchCategoryMock, patchEssential: vi.fn(),
   applyCategoryToMerchant: applyMock, createTransaction: vi.fn(), api: { post: postMock },
+  fetchPaymentMethods: fetchPaymentMethodsMock, patchPaymentMethod: patchPaymentMethodMock,
 }));
 
 import { AppPage } from "./app";
@@ -28,6 +32,8 @@ import { AppPage } from "./app";
 describe("AppPage", () => {
   beforeEach(() => {
     fetchTransactionsMock.mockReset().mockResolvedValue([]);
+    fetchPaymentMethodsMock.mockReset().mockResolvedValue([]);
+    patchPaymentMethodMock.mockReset().mockResolvedValue(undefined);
     patchCategoryMock.mockReset();
     applyMock.mockReset();
     postMock.mockReset();

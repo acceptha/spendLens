@@ -8,6 +8,7 @@ import { BudgetSummaryCard } from "../components/BudgetSummaryCard";
 import { MetricStrip } from "../components/MetricStrip";
 import { CashflowChart } from "../components/CashflowChart";
 import { EssentialDonut } from "../components/EssentialDonut";
+import { PaymentMethodCard } from "../components/PaymentMethodCard";
 import { categoryKey, categoryLabel } from "../lib/categories";
 import { formatWon } from "../lib/format";
 import {
@@ -90,6 +91,7 @@ export function DashboardPage() {
             </Card>
             <EssentialDonut data={byEssential} />
           </div>
+          <PaymentMethodCard month={month} />
           <Card>
             <Title>Top 5 가맹점</Title>
             <ul className="text-sm text-label-neutral space-y-1 mt-2">

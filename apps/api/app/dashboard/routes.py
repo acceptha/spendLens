@@ -49,6 +49,13 @@ class MerchantBucket(BaseModel):
     count: int
 
 
+class PaymentMethodBucket(BaseModel):
+    method: str  # 결제수단 키 (app.transactions.payment)
+    name: str | None
+    amount: Decimal
+    count: int
+
+
 class EssentialBucket(BaseModel):
     essential: bool
     amount: Decimal
@@ -105,6 +112,20 @@ async def get_cashflow_by_month(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="INVALID_LAST_N") from exc
     return [CashflowBucket(**r) for r in rows]
+
+
+@router.get("/by-payment-method", response_model=list[PaymentMethodBucket],
+            summary="결제수단별(카드별·현금·계좌이체) 지출")
+async def get_by_payment_method(
+    month: str,
+    user_id: UUID = Depends(current_user_id),  # noqa: B008
+) -> list[PaymentMethodBucket]:
+    try:
+        async with acquire() as conn:
+            rows = await service.by_payment_method(conn, user_id, month)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="INVALID_MONTH_FORMAT") from exc
+    return [PaymentMethodBucket(**r) for r in rows]
 
 
 @router.get("/by-essential", response_model=list[EssentialBucket])
