@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { PageFileDrop, UploadButton, UploadDropzone, UploadProgress } from "./UploadDropzone";
+import { UploadDropzone, UploadProgress, UploadTarget } from "./UploadDropzone";
 
 const file = new File(["x"], "samsung.xlsx");
 
@@ -9,22 +9,90 @@ function drop(el: HTMLElement) {
 }
 const dragData = { dataTransfer: { types: ["Files"], files: [file] } };
 
-describe("UploadButton", () => {
-  it("passes the chosen file up", () => {
+describe("UploadTarget", () => {
+  it("looks like a drop target and says files can be dragged onto it", () => {
+    render(<UploadTarget onFile={vi.fn()} />);
+    const target = screen.getByRole("button", { name: "명세서 업로드" });
+    expect(target).toBeEnabled();
+    expect(target.className).toContain("border-dashed");
+    expect(target).toHaveAttribute("data-drop-state", "idle");
+    expect(screen.getByText("파일을 여기로 끌어다 놓기")).toBeInTheDocument();
+  });
+
+  it("passes a file chosen through the file picker up", () => {
     const onFile = vi.fn();
-    render(<UploadButton onFile={onFile} />);
-    expect(screen.getByRole("button", { name: "명세서 업로드" })).toBeEnabled();
+    render(<UploadTarget onFile={onFile} />);
     fireEvent.change(screen.getByLabelText("명세서 파일"), { target: { files: [file] } });
     expect(onFile).toHaveBeenCalledWith(file);
   });
 
+  it("lights up while a file is dragged over the page, more so when over the target", () => {
+    render(<UploadTarget onFile={vi.fn()} />);
+    const target = screen.getByRole("button", { name: "명세서 업로드" });
+
+    fireEvent.dragEnter(window, dragData);
+    expect(target).toHaveAttribute("data-drop-state", "ready");
+    expect(screen.getByText("여기에 놓으세요")).toBeInTheDocument();
+
+    fireEvent.dragEnter(target, dragData);
+    expect(target).toHaveAttribute("data-drop-state", "over");
+    fireEvent.dragLeave(target, dragData);
+    expect(target).toHaveAttribute("data-drop-state", "ready");
+  });
+
+  it("uploads a file dropped on the target, exactly once", () => {
+    const onFile = vi.fn();
+    render(<UploadTarget onFile={onFile} />);
+    const target = screen.getByRole("button", { name: "명세서 업로드" });
+    fireEvent.dragEnter(target, dragData); // window까지 올라가 페이지 진입으로도 센다
+    fireEvent.drop(target, dragData);
+    expect(onFile).toHaveBeenCalledTimes(1);
+    expect(onFile).toHaveBeenCalledWith(file);
+    expect(target).toHaveAttribute("data-drop-state", "idle");
+    expect(screen.getByText("파일을 여기로 끌어다 놓기")).toBeInTheDocument();
+  });
+
+  it("uploads a file dropped anywhere else on the page", () => {
+    const onFile = vi.fn();
+    render(<UploadTarget onFile={onFile} />);
+    fireEvent.dragEnter(window, dragData);
+    fireEvent.drop(window, dragData);
+    expect(onFile).toHaveBeenCalledWith(file);
+  });
+
+  it("stays lit until the drag has left the page entirely", () => {
+    render(<UploadTarget onFile={vi.fn()} />);
+    const target = screen.getByRole("button", { name: "명세서 업로드" });
+    fireEvent.dragEnter(window, dragData); // 페이지 진입
+    fireEvent.dragEnter(window, dragData); // 자식 요소 진입
+    fireEvent.dragLeave(window, dragData); // 자식에서 나옴 — 아직 페이지 안
+    expect(target).toHaveAttribute("data-drop-state", "ready");
+    fireEvent.dragLeave(window, dragData);
+    expect(target).toHaveAttribute("data-drop-state", "idle");
+  });
+
+  it("ignores drags that are not files (text, links)", () => {
+    const onFile = vi.fn();
+    render(<UploadTarget onFile={onFile} />);
+    const text = { dataTransfer: { types: ["text/plain"], files: [] } };
+    fireEvent.dragEnter(window, text);
+    expect(screen.getByRole("button", { name: "명세서 업로드" }))
+      .toHaveAttribute("data-drop-state", "idle");
+    fireEvent.drop(window, text);
+    expect(onFile).not.toHaveBeenCalled();
+  });
+
   it("is busy and takes no file while an upload is in progress", () => {
     const onFile = vi.fn();
-    render(<UploadButton onFile={onFile} uploading />);
-    const button = screen.getByRole("button", { name: "업로드 중…" });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute("aria-busy", "true");
+    render(<UploadTarget onFile={onFile} uploading />);
+    const target = screen.getByRole("button", { name: "업로드 중…" });
+    expect(target).toBeDisabled();
+    expect(target).toHaveAttribute("aria-busy", "true");
     expect(screen.getByLabelText("명세서 파일")).toBeDisabled();
+    fireEvent.dragEnter(window, dragData);
+    expect(target).toHaveAttribute("data-drop-state", "idle"); // 놓으라고 권하지 않는다
+    fireEvent.drop(window, dragData);
+    expect(onFile).not.toHaveBeenCalled();
   });
 });
 
@@ -61,48 +129,5 @@ describe("UploadProgress", () => {
     expect(screen.getByText("거래 분석 중…")).toBeInTheDocument();
     rerender(<UploadProgress progress={null} />);
     expect(screen.getByText("거래 분석 중…")).toBeInTheDocument();
-  });
-});
-
-describe("PageFileDrop", () => {
-  it("shows an overlay while a file is dragged over the page and uploads on drop", () => {
-    const onFile = vi.fn();
-    render(<PageFileDrop onFile={onFile} />);
-    expect(screen.queryByTestId("page-drop-overlay")).not.toBeInTheDocument();
-
-    fireEvent.dragEnter(window, dragData);
-    expect(screen.getByText("여기에 놓으면 업로드합니다")).toBeInTheDocument();
-    fireEvent.drop(window, dragData);
-    expect(onFile).toHaveBeenCalledWith(file);
-    expect(screen.queryByTestId("page-drop-overlay")).not.toBeInTheDocument();
-  });
-
-  it("hides the overlay only when the drag has left the page entirely", () => {
-    render(<PageFileDrop onFile={vi.fn()} />);
-    fireEvent.dragEnter(window, dragData); // 페이지 진입
-    fireEvent.dragEnter(window, dragData); // 자식 요소 진입
-    fireEvent.dragLeave(window, dragData); // 자식에서 나옴 — 아직 페이지 안
-    expect(screen.getByTestId("page-drop-overlay")).toBeInTheDocument();
-    fireEvent.dragLeave(window, dragData);
-    expect(screen.queryByTestId("page-drop-overlay")).not.toBeInTheDocument();
-  });
-
-  it("ignores drags that are not files (text, links)", () => {
-    const onFile = vi.fn();
-    render(<PageFileDrop onFile={onFile} />);
-    const text = { dataTransfer: { types: ["text/plain"], files: [] } };
-    fireEvent.dragEnter(window, text);
-    expect(screen.queryByTestId("page-drop-overlay")).not.toBeInTheDocument();
-    fireEvent.drop(window, text);
-    expect(onFile).not.toHaveBeenCalled();
-  });
-
-  it("does not start a second upload while one is in progress", () => {
-    const onFile = vi.fn();
-    render(<PageFileDrop onFile={onFile} uploading />);
-    fireEvent.dragEnter(window, dragData);
-    expect(screen.getByText("업로드가 끝난 뒤 다시 올려주세요")).toBeInTheDocument();
-    fireEvent.drop(window, dragData);
-    expect(onFile).not.toHaveBeenCalled();
   });
 });

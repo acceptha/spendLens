@@ -290,10 +290,10 @@ describe("AppPage", () => {
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
     const file = new File(["x"], "woori.xlsx");
     fireEvent.dragEnter(window, { dataTransfer: { types: ["Files"], files: [file] } });
-    expect(await screen.findByText("여기에 놓으면 업로드합니다")).toBeInTheDocument();
+    expect(await screen.findByText("여기에 놓으세요")).toBeInTheDocument();
     fireEvent.drop(window, { dataTransfer: { types: ["Files"], files: [file] } });
     expect(await screen.findByRole("status")).toHaveTextContent("완료");
-    expect(screen.queryByText("여기에 놓으면 업로드합니다")).not.toBeInTheDocument();
+    expect(screen.queryByText("여기에 놓으세요")).not.toBeInTheDocument();
     expect(postMock).toHaveBeenCalledTimes(1);
   });
 });

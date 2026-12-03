@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  PageFileDrop, UploadButton, UploadDropzone, UploadProgress,
+  UploadDropzone, UploadProgress, UploadTarget,
 } from "../components/UploadDropzone";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
@@ -120,7 +120,6 @@ export function AppPage() {
 
   return (
     <div className="min-h-screen">
-      <PageFileDrop onFile={uploadFile} uploading={upload.isPending} />
       {/* 제목 줄: 왼쪽 제목, 오른쪽 업로드 버튼. 진행 표시는 아래 한 줄을 다 쓴다(order-last w-full). */}
       <div className="max-w-4xl mx-auto px-4 sm:px-8 pt-4 sm:pt-8 pb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         <h2 className="text-2xl mr-auto">거래내역</h2>
@@ -131,7 +130,7 @@ export function AppPage() {
             fileName={uploadingName}
           />
         )}
-        <UploadButton onFile={uploadFile} uploading={upload.isPending} />
+        <UploadTarget onFile={uploadFile} uploading={upload.isPending} />
       </div>
       <FilterBar
         month={month}
