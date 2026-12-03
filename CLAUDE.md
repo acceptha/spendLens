@@ -20,9 +20,9 @@
 
 | 유형 | 예시 | 소유 파일 |
 |---|---|---|
-| **도메인 모듈** | `auth/`, `transactions/` | `routes.py` + `schemas.py` + 비즈니스 로직 (`service.py`, `deps.py`, `jwt.py` 등 필요시) |
-| **인프라 모듈** | `parsers/` | 라우트 없음. 공유 로직 + registry 패턴으로 등록 |
-| **피처 모듈** | `seed/` | 특정 기능 전용. `routes.py` + 데이터 생성기 |
+| **도메인 모듈** | `auth/`, `transactions/`, `categories/`, `dashboard/`, `budgets/`, `reports/`, `insights/` | `routes.py` + `schemas.py` + 비즈니스 로직 (`service.py`, `deps.py`, `jwt.py` 등 필요시) |
+| **인프라 모듈** | `parsers/`, `categorization/`, `common/` | 라우트 없음. 공유 로직 + registry 패턴으로 등록 |
+| **피처 모듈** | `seed/`, `ops/` | 특정 기능 전용. `routes.py` + 데이터 생성기 |
 
 ### 실제 디렉토리 트리
 
@@ -31,6 +31,7 @@ apps/api/app/
 ├── main.py
 ├── db.py
 ├── settings.py
+├── redis_client.py
 ├── auth/                # 도메인
 │   ├── routes.py
 │   ├── schemas.py
@@ -41,10 +42,49 @@ apps/api/app/
 ├── transactions/        # 도메인
 │   ├── routes.py
 │   ├── schemas.py
+│   ├── service.py
+│   └── payment.py       # 결제수단 키 검증
+├── categories/          # 도메인 (사용자가 추가한 카테고리)
+│   ├── routes.py
+│   ├── schemas.py
 │   └── service.py
-├── parsers/             # 인프라 (라우트 없음)
-│   ├── simple_rules.py
-│   └── samsung_card.py
+├── dashboard/           # 도메인 (스키마는 routes.py 안에 정의)
+│   ├── routes.py
+│   └── service.py
+├── budgets/             # 도메인
+│   ├── routes.py
+│   ├── schemas.py
+│   └── service.py
+├── reports/             # 도메인
+│   ├── routes.py
+│   ├── schemas.py
+│   └── service.py
+├── insights/            # 도메인
+│   ├── routes.py
+│   ├── schemas.py
+│   ├── service.py
+│   ├── llm.py
+│   └── rules.py
+├── parsers/             # 인프라 (라우트 없음, registry는 __init__.py)
+│   ├── __init__.py
+│   ├── samsung_card.py
+│   ├── woori_card.py
+│   ├── woori_card_usage.py
+│   ├── hana_bank.py
+│   └── xls.py
+├── categorization/      # 인프라 (라우트 없음)
+│   ├── service.py
+│   ├── rulebook.py
+│   ├── llm.py
+│   ├── cache.py
+│   ├── budget.py
+│   ├── merchant.py
+│   ├── essential.py
+│   └── labels.py
+├── common/              # 인프라 (라우트 없음)
+│   └── rate_limit.py
+├── ops/                 # 피처 (운영 스크립트, 라우트 없음)
+│   └── delete_user.py
 └── seed/                # 피처
     ├── routes.py
     └── kim_jichul.py
