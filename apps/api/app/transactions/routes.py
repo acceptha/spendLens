@@ -1,4 +1,5 @@
 import asyncio
+import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -178,6 +179,7 @@ async def list_months(
 @router.get("", response_model=list[TransactionOut], summary="거래 목록 (필터/검색/페이지네이션)")
 async def list_transactions(
     month: str | None = None,
+    date: datetime.date | None = None,
     category: str | None = None,
     search: str | None = None,
     limit: int = 50,
@@ -190,6 +192,9 @@ async def list_transactions(
             month_from, month_to = month_range(month)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="INVALID_MONTH_FORMAT") from exc
+    if date is not None:
+        # 하루만 — 달력에서 날짜를 눌렀을 때. month와 같이 오면 date가 우선한다.
+        month_from, month_to = date, date + datetime.timedelta(days=1)
     if not (1 <= limit <= 200):
         raise HTTPException(status_code=400, detail="INVALID_LIMIT")
     if offset < 0:

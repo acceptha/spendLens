@@ -16,6 +16,9 @@ const GuestPage = lazy(() =>
 const AppPage = lazy(() =>
   import("./routes/app").then((m) => ({ default: m.AppPage })),
 );
+const CalendarPage = lazy(() =>
+  import("./routes/calendar").then((m) => ({ default: m.CalendarPage })),
+);
 const DashboardPage = lazy(() =>
   import("./routes/dashboard").then((m) => ({ default: m.DashboardPage })),
 );
@@ -45,6 +48,7 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/app" element={<ProtectedRoute><AppPage /></ProtectedRoute>} />
+          <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
           <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
           <Route path="/budget" element={<ProtectedRoute><BudgetPage /></ProtectedRoute>} />
           <Route path="/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />

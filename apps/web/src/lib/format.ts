@@ -11,3 +11,13 @@ export function ro(word: string): "로" | "으로" {
   const jong = code % 28;
   return jong === 0 || jong === 8 ? "로" : "으로";
 }
+
+/** 달력 칸처럼 좁은 곳용 금액. 100만 미만은 그대로(156,000), 이상은 만 단위(265만).
+ *  정확한 값은 호출부가 따로(aria-label·상세 목록) 보여준다. */
+export function formatCompactAmount(value: number | string): string {
+  const n = Number(value);
+  const abs = Math.abs(n);
+  const sign = n < 0 ? "-" : "";
+  if (abs < 1_000_000) return `${sign}${abs.toLocaleString()}`;
+  return `${sign}${Math.round(abs / 10_000).toLocaleString()}만`;
+}

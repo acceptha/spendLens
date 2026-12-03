@@ -33,6 +33,7 @@ export function Nav() {
       {/* 모바일(375px)에선 메뉴 4개가 들어가도록 로고 숨김 */}
       <span className="hidden sm:inline font-bold text-base text-label-strong mr-4 shrink-0 whitespace-nowrap">spendLens</span>
       <Link to="/app" className={linkCls("/app")}>거래내역</Link>
+      <Link to="/calendar" className={linkCls("/calendar")}>달력</Link>
       <Link to="/dashboard" className={linkCls("/dashboard")}>대시보드</Link>
       <Link to="/budget" className={linkCls("/budget")}>예산</Link>
       <Link to="/report" className={linkCls("/report")}>결산</Link>

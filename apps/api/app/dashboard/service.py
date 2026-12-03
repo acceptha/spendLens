@@ -125,6 +125,34 @@ async def by_category(conn: asyncpg.Connection, user_id: UUID, month: str) -> li
     return [{"category": r["category"], "amount": r["amount"], "count": r["count"]} for r in rows]
 
 
+async def by_day(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
+    """달력용 일별 집계. 거래가 있는 날만 돌려준다(없는 날은 호출부가 0으로 본다).
+
+    지출·수입 기준은 summary와 같다 → 일별 지출을 모두 더하면 월 지출 총액과 일치한다.
+    전액 취소된 날은 지출 0, 원거래가 다른 달인 취소만 있는 날은 음수가 될 수 있다.
+    """
+    start, end = month_range(month)
+    spend = SPEND_SQL.format(ns="$4")
+    rows = await conn.fetch(
+        f"""
+        SELECT txn_date,
+               COALESCE(SUM(amount) FILTER (WHERE {spend}), 0)::numeric AS expense,
+               COALESCE(SUM(-amount) FILTER (WHERE {INCOME_SQL}), 0)::numeric AS income,
+               COUNT(*) AS count
+        FROM transactions
+        WHERE user_id = $1 AND txn_date >= $2 AND txn_date < $3
+        GROUP BY txn_date
+        ORDER BY txn_date
+        """,  # noqa: S608
+        user_id, start, end, list(NON_SPENDING_CATEGORIES),
+    )
+    return [
+        {"date": r["txn_date"], "expense": r["expense"], "income": r["income"],
+         "count": r["count"]}
+        for r in rows
+    ]
+
+
 async def by_essential(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
     start, end = month_range(month)
     # 이체/저축(성격 불명·비소비)은 필수/비필수 지출 분석에서 제외(effective 카테고리 기준 —

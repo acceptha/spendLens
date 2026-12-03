@@ -97,6 +97,8 @@ const MAX_LIMIT_PER_REQUEST = 200;
  *  호출부는 "지금까지 N건"만 알면 된다(더 보기 = limit을 늘린다). */
 export async function fetchTransactions(params: {
   month?: string;
+  /** 하루만(YYYY-MM-DD) — 달력에서 날짜를 눌렀을 때. */
+  date?: string;
   category?: string[];
   search?: string;
   limit?: number;
@@ -107,6 +109,7 @@ export async function fetchTransactions(params: {
     const size = Math.min(MAX_LIMIT_PER_REQUEST, want - offset);
     const q = new URLSearchParams();
     if (params.month) q.set("month", params.month);
+    if (params.date) q.set("date", params.date);
     if (params.category && params.category.length)
       q.set("category", params.category.join(","));
     if (params.search) q.set("search", params.search);
@@ -175,6 +178,12 @@ export async function fetchSummary(month: string): Promise<SummaryResponse> {
 }
 export async function fetchByCategory(month: string): Promise<CategoryBucket[]> {
   const { data } = await api.get<CategoryBucket[]>(`/dashboard/by-category?month=${month}`);
+  return data;
+}
+/** 달력용 일별 집계. 거래가 있는 날만 온다. expense는 취소 상계 후(음수 가능). */
+export type DayBucket = { date: string; expense: string; income: string; count: number };
+export async function fetchByDay(month: string): Promise<DayBucket[]> {
+  const { data } = await api.get<DayBucket[]>(`/dashboard/by-day?month=${month}`);
   return data;
 }
 export async function fetchCashflowByMonth(lastN: number = 6): Promise<CashflowBucket[]> {
