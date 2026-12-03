@@ -1,18 +1,19 @@
 import { Link } from "react-router-dom";
 import { BudgetBar } from "./BudgetBar";
 import type { BudgetItem } from "../lib/api";
-import { TOTAL_KEY, budgetLabel } from "../lib/categories";
-import { useBudgetStatus } from "../lib/queries";
+import { TOTAL_KEY, budgetLabel, type CategoryNames } from "../lib/categories";
+import { useBudgetStatus, useCustomCategories } from "../lib/queries";
 
-function alertText(i: BudgetItem): string {
+function alertText(i: BudgetItem, names: CategoryNames): string {
   const pct = Math.round(i.ratio * 100);
-  if (i.level === "over") return `${budgetLabel(i.category)} ${pct}% 초과`;
-  if (i.ratio >= 0.8) return `${budgetLabel(i.category)} ${pct}% 사용`;
-  return `${budgetLabel(i.category)} 월말 예상 초과`;
+  if (i.level === "over") return `${budgetLabel(i.category, names)} ${pct}% 초과`;
+  if (i.ratio >= 0.8) return `${budgetLabel(i.category, names)} ${pct}% 사용`;
+  return `${budgetLabel(i.category, names)} 월말 예상 초과`;
 }
 
 export function BudgetSummaryCard({ month }: { month: string | undefined }) {
   const q = useBudgetStatus(month);
+  const { names } = useCustomCategories();
   if (!month || !q.data) return null;
   const href = `/budget?month=${month}`;
   const items = q.data.items;
@@ -39,7 +40,7 @@ export function BudgetSummaryCard({ month }: { month: string | undefined }) {
         <ul className="text-sm space-y-1">
           {alerts.map((i) => (
             <li key={i.category} className={i.level === "over" ? "text-negative" : "text-cautionary"}>
-              {alertText(i)}
+              {alertText(i, names)}
             </li>
           ))}
         </ul>

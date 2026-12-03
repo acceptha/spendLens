@@ -5,6 +5,7 @@ import { renderWithClient } from "../test/renderWithClient";
 
 const { fetchMonthsMock } = vi.hoisted(() => ({ fetchMonthsMock: vi.fn() }));
 vi.mock("../lib/api", () => ({
+  fetchCategories: vi.fn().mockResolvedValue([]),
   fetchMonths: fetchMonthsMock,
   fetchTransactions: vi.fn(),
   fetchSummary: vi.fn().mockResolvedValue(null),

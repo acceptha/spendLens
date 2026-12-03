@@ -3,7 +3,7 @@ import { CATEGORIES } from "./CategoryChip";
 import { categoryLabel } from "../lib/categories";
 import { todayKST } from "../lib/month";
 import { paymentLabel, paymentOptions } from "../lib/paymentMethods";
-import { useCreateTransaction, usePaymentMethods } from "../lib/queries";
+import { useCreateTransaction, useCustomCategories, usePaymentMethods } from "../lib/queries";
 import { Button } from "./ui/Button";
 import { ErrorText } from "./ui/ErrorText";
 import { Select } from "./ui/Select";
@@ -30,6 +30,7 @@ export function ManualEntryForm() {
   const [payment, setPayment] = useState("cash");
   const create = useCreateTransaction();
   const methods = usePaymentMethods().data ?? [];
+  const custom = useCustomCategories();
   const names = Object.fromEntries(methods.flatMap((m) => (m.name ? [[m.method, m.name]] : [])));
 
   const amountNum = Number(amount.replace(/[^0-9]/g, ""));
@@ -73,7 +74,9 @@ export function ManualEntryForm() {
           onChange={(e) => setMerchant(e.target.value)} className="flex-1 min-w-[140px]" />
         <Select aria-label="카테고리" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">자동</option>
-          {CATEGORIES.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
+          {[...CATEGORIES, ...custom.list.map((c) => c.key)].map((c) => (
+            <option key={c} value={c}>{categoryLabel(c, custom.names)}</option>
+          ))}
         </Select>
         <Select aria-label="결제수단" value={payment} onChange={(e) => setPayment(e.target.value)}>
           {paymentOptions(methods.map((m) => m.method)).map((m) => (

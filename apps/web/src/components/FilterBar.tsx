@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchMonths } from "../lib/api";
 import { CATEGORIES } from "./CategoryChip";
-import { categoryLabel } from "../lib/categories";
+import { categoryLabel, categoryNames, type CustomCategory } from "../lib/categories";
 import { Button } from "./ui/Button";
 import { Select } from "./ui/Select";
 import { TextField } from "./ui/TextField";
@@ -17,12 +17,15 @@ type Props = {
   paymentMethod?: string | null;
   setPaymentMethod?: (m: string | null) => void;
   paymentOptions?: { value: string; label: string }[];
+  /** 사용자가 추가한 카테고리 — 기본 카테고리 뒤에 나온다. */
+  customCategories?: CustomCategory[];
 };
 
 export function FilterBar({
   month, setMonth, categories, setCategories, search, setSearch,
-  paymentMethod = null, setPaymentMethod, paymentOptions,
+  paymentMethod = null, setPaymentMethod, paymentOptions, customCategories = [],
 }: Props) {
+  const names = categoryNames(customCategories);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
@@ -84,16 +87,16 @@ export function FilterBar({
             카테고리 ({categories.length})
           </summary>
           <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded p-2 z-10 max-h-72 overflow-y-auto whitespace-nowrap">
-            {CATEGORIES.map((c) => (
+            {[...CATEGORIES, ...customCategories.map((c) => c.key)].map((c) => (
               <label key={c} className="block text-xs text-label hover:bg-surface-hover px-2 py-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={categories.includes(c)}
                   onChange={() => toggleCategory(c)}
                   className="mr-2"
-                  aria-label={categoryLabel(c)}
+                  aria-label={categoryLabel(c, names)}
                 />
-                {categoryLabel(c)}
+                {categoryLabel(c, names)}
               </label>
             ))}
           </div>

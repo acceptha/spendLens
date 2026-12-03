@@ -1,22 +1,27 @@
-"""카테고리 목록은 세 곳에 있다 — 어긋나면 여기서 잡는다.
+"""기본 카테고리 목록은 두 곳에 있다 — 어긋나면 여기서 잡는다.
 
-- app.categorization.rulebook.CATEGORIES (원본)
-- app.transactions.schemas.CategoryLiteral (API 입력 검증)
+- app.categorization.rulebook.CATEGORIES (원본. API 입력 검증도 이것을 쓴다)
 - apps/web/src/lib/categories.ts CATEGORY_LABELS (화면 라벨)
+
+사용자가 추가한 카테고리('custom:…')는 DB(user_categories)에 있어 여기 대상이 아니다.
 """
 import re
 from pathlib import Path
-from typing import get_args
 
+from app.categorization.labels import CATEGORY_LABELS
 from app.categorization.rulebook import CATEGORIES
-from app.transactions.schemas import CategoryLiteral
+from app.transactions.schemas import TransactionPatchRequest
 
 _WEB_CATEGORIES = Path(__file__).resolve().parents[4] / "apps/web/src/lib/categories.ts"
 
 
-def test_category_literal_matches_rulebook():
-    assert set(get_args(CategoryLiteral)) == set(CATEGORIES)
-    assert len(get_args(CategoryLiteral)) == len(CATEGORIES)
+def test_patch_request_accepts_every_rulebook_category():
+    for cat in CATEGORIES:
+        assert TransactionPatchRequest(category=cat).category == cat
+
+
+def test_server_labels_match_rulebook():
+    assert set(CATEGORY_LABELS) == set(CATEGORIES)
 
 
 def test_web_category_labels_match_rulebook():

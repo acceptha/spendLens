@@ -195,6 +195,26 @@ export async function fetchCashflowByMonth(lastN: number = 6): Promise<CashflowB
   const { data } = await api.get<CashflowBucket[]>(`/dashboard/cashflow-by-month?last_n=${lastN}`);
   return data;
 }
+/** 사용자가 추가한 카테고리. */
+export type CustomCategoryRow = { key: string; name: string };
+export async function fetchCategories(): Promise<CustomCategoryRow[]> {
+  const { data } = await api.get<CustomCategoryRow[]>("/categories");
+  return data;
+}
+export async function createCategory(name: string): Promise<CustomCategoryRow> {
+  const { data } = await api.post<CustomCategoryRow>("/categories", { name });
+  return data;
+}
+export async function renameCategory(key: string, name: string): Promise<CustomCategoryRow> {
+  const { data } = await api.patch<CustomCategoryRow>(
+    `/categories/${encodeURIComponent(key)}`, { name },
+  );
+  return data;
+}
+/** 삭제하면 이 카테고리를 쓰던 거래는 자동 분류값으로 돌아가고 예산도 지워진다. */
+export async function deleteCategory(key: string): Promise<void> {
+  await api.delete(`/categories/${encodeURIComponent(key)}`);
+}
 /** 카테고리별 월 지출 추이. amounts는 months와 같은 순서·길이. 합이 큰 카테고리가 먼저. */
 export type CategoryTrend = {
   months: string[];

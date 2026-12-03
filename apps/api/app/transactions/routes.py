@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from app.auth.deps import current_user_id
+from app.categories.service import category_exists
 from app.categorization.essential import ESSENTIAL_CATEGORIES
 from app.categorization.merchant import normalize_merchant
 from app.categorization.service import classify as classify_category
@@ -267,6 +268,8 @@ async def patch_transaction(
     user_id: UUID = Depends(current_user_id),  # noqa: B008
 ) -> TransactionPatchResponse:
     async with acquire() as conn:
+        if not await category_exists(conn, user_id, req.category):
+            raise HTTPException(status_code=400, detail="INVALID_CATEGORY")
         updated = await update_category(conn, user_id, transaction_id, req.category)
         if not updated:
             raise HTTPException(status_code=404, detail="NOT_FOUND")
@@ -321,6 +324,9 @@ async def create_transaction(
 
     category: str
     if req.category is not None:
+        async with acquire() as conn:
+            if not await category_exists(conn, user_id, req.category):
+                raise HTTPException(status_code=400, detail="INVALID_CATEGORY")
         category = req.category
     elif req.kind == "income":
         category = "income"

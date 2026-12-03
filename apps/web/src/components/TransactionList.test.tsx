@@ -163,4 +163,17 @@ describe("TransactionList", () => {
     render(<TransactionList items={[makeTxn({ source_type: "manual" }), makeTxn({ id: "t2" })]} />);
     expect(screen.getAllByText("직접 입력")).toHaveLength(1);
   });
+
+  it("shows a custom category by name, in the chip and in the read-only label", () => {
+    const custom = [{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }];
+    const items = [makeTxn({
+      effective_category: "custom:aaaaaaaaaaaa", user_category_override: "custom:aaaaaaaaaaaa",
+    })];
+    const { rerender } = render(<TransactionList items={items} customCategories={custom} />);
+    expect(screen.getByText("[반려동물]")).toBeInTheDocument();
+    rerender(
+      <TransactionList items={items} customCategories={custom} onCategoryChange={() => {}} />,
+    );
+    expect(screen.getByRole("button", { name: "카테고리: 반려동물" })).toBeInTheDocument();
+  });
 });

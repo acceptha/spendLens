@@ -2,7 +2,7 @@ import type { TransactionRow } from "../lib/api";
 import { CategoryChip } from "./CategoryChip";
 import { EssentialToggle } from "./EssentialToggle";
 import { PaymentChip } from "./PaymentChip";
-import { categoryLabel } from "../lib/categories";
+import { categoryLabel, categoryNames, type CustomCategory } from "../lib/categories";
 import { groupByMonth, isIncome, type MonthGroup } from "../lib/monthGroups";
 import type { PaymentNames } from "../lib/paymentMethods";
 
@@ -20,6 +20,8 @@ type Props = {
     names: PaymentNames;
     onChange: (id: string, method: string | null) => void;
   };
+  /** 사용자가 추가한 카테고리 — 칩에서 고를 수 있고, 이름으로 표시된다. */
+  customCategories?: CustomCategory[];
   /** 월별 카드로 나누고 헤더(그 달 수입·지출 합)를 보여준다. 기본 true.
    *  이미 하루치만 보여주는 곳(달력)은 false — 표 하나만 그린다. */
   monthHeaders?: boolean;
@@ -71,8 +73,9 @@ const TH_CLS = "px-3 py-2 text-left font-normal";
 
 export function TransactionList({
   items, onCategoryChange, onEssentialChange, onDelete, payment,
-  monthHeaders = true, truncated = false,
+  customCategories, monthHeaders = true, truncated = false,
 }: Props) {
+  const names = categoryNames(customCategories ?? []);
   function row(t: TransactionRow, prev: TransactionRow | undefined) {
     const income = isIncome(t);
     const amount = Number(t.amount);
@@ -109,10 +112,11 @@ export function TransactionList({
               <CategoryChip
                 effective={t.effective_category}
                 isOverridden={t.user_category_override !== null}
+                custom={customCategories}
                 onChange={(newCat) => onCategoryChange(t.id, newCat)}
               />
             ) : (
-              <span>[{categoryLabel(t.effective_category ?? t.category)}]</span>
+              <span>[{categoryLabel(t.effective_category ?? t.category, names)}]</span>
             )}
             {onEssentialChange && (
               <EssentialToggle

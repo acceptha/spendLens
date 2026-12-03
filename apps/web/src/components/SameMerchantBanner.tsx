@@ -1,4 +1,4 @@
-import { categoryLabel } from "../lib/categories";
+import { categoryLabel, type CategoryNames } from "../lib/categories";
 import { ro } from "../lib/format";
 import { Alert } from "./ui/Alert";
 import { Button } from "./ui/Button";
@@ -6,13 +6,15 @@ import { Button } from "./ui/Button";
 export type SameMerchantOffer = { id: string; merchant: string; category: string; count: number };
 
 /** 카테고리 수정 직후 "같은 가맹점 N건도 바꿀까요?" 제안. */
-export function SameMerchantBanner({ offer, onApply, onDismiss, pending }: {
+export function SameMerchantBanner({ offer, onApply, onDismiss, pending, categoryNames }: {
   offer: SameMerchantOffer;
   onApply: () => void;
   onDismiss: () => void;
   pending: boolean;
+  /** 추가 카테고리 이름 */
+  categoryNames?: CategoryNames;
 }) {
-  const label = categoryLabel(offer.category);
+  const label = categoryLabel(offer.category, categoryNames);
   return (
     <Alert tone="info" className="mb-4 flex flex-wrap items-center gap-2">
       <span className="flex-1 min-w-0">

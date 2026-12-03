@@ -1,16 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderWithClient } from "../test/renderWithClient";
 import type { BudgetStatus } from "../lib/api";
 
-const { fetchMonthsMock, fetchBudgetStatusMock, putBudgetMock } = vi.hoisted(() => ({
+const { fetchMonthsMock, fetchBudgetStatusMock, putBudgetMock, fetchCategoriesMock } = vi.hoisted(() => ({
   fetchMonthsMock: vi.fn(), fetchBudgetStatusMock: vi.fn(), putBudgetMock: vi.fn(),
+  fetchCategoriesMock: vi.fn(),
 }));
 vi.mock("../lib/api", () => ({
   fetchMonths: fetchMonthsMock,
   fetchBudgetStatus: fetchBudgetStatusMock,
   putBudget: putBudgetMock,
+  fetchCategories: fetchCategoriesMock,
   api: { post: vi.fn() },
 }));
 vi.mock("../lib/month", () => ({ currentMonthKST: () => "2026-10" }));
@@ -34,6 +36,7 @@ describe("BudgetPage", () => {
     fetchMonthsMock.mockReset().mockResolvedValue(["2026-09"]);
     fetchBudgetStatusMock.mockReset();
     putBudgetMock.mockReset().mockResolvedValue(undefined);
+    fetchCategoriesMock.mockReset().mockResolvedValue([]);
   });
 
   it("empty current month asks for a total budget first", async () => {
@@ -80,5 +83,26 @@ describe("BudgetPage", () => {
     expect(screen.queryByRole("button", { name: /편집/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "추가" })).toBeNull();
     expect(fetchBudgetStatusMock).toHaveBeenCalledWith("2026-09");
+  });
+
+  it("shows and adds budgets for my custom categories by name", async () => {
+    fetchCategoriesMock.mockResolvedValue([
+      { key: "custom:aaaaaaaaaaaa", name: "반려동물" },
+      { key: "custom:bbbbbbbbbbbb", name: "육아" },
+    ]);
+    fetchBudgetStatusMock.mockResolvedValue(status({
+      items: [{ ...coffee, category: "custom:aaaaaaaaaaaa" }],
+    }));
+    setup();
+    expect(await screen.findByText("반려동물")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "편집: 반려동물" })).toBeInTheDocument();
+    // 이미 예산이 있는 추가 카테고리는 빠지고, 없는 것만 고를 수 있다.
+    const select = screen.getByLabelText("예산 추가 카테고리");
+    expect(within(select).getByRole("option", { name: "육아" })).toBeInTheDocument();
+    expect(within(select).queryByRole("option", { name: "반려동물" })).not.toBeInTheDocument();
+    fireEvent.change(select, { target: { value: "custom:bbbbbbbbbbbb" } });
+    fireEvent.change(screen.getByLabelText("예산 추가 금액"), { target: { value: "200000" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(putBudgetMock).toHaveBeenCalledWith("custom:bbbbbbbbbbbb", 200000));
   });
 });

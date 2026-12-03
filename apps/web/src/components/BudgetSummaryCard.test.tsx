@@ -4,7 +4,10 @@ import { MemoryRouter } from "react-router-dom";
 import { renderWithClient } from "../test/renderWithClient";
 
 const { fetchBudgetStatusMock } = vi.hoisted(() => ({ fetchBudgetStatusMock: vi.fn() }));
-vi.mock("../lib/api", () => ({ fetchBudgetStatus: fetchBudgetStatusMock, api: {} }));
+vi.mock("../lib/api", () => ({
+  fetchBudgetStatus: fetchBudgetStatusMock, api: {},
+  fetchCategories: vi.fn().mockResolvedValue([]),
+}));
 
 import { BudgetSummaryCard } from "./BudgetSummaryCard";
 

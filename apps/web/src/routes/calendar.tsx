@@ -5,7 +5,9 @@ import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { formatWon } from "../lib/format";
 import { currentMonthKST, shiftMonth, todayKST } from "../lib/month";
-import { useByDay, useDayTransactions, useMonths, useSummary } from "../lib/queries";
+import {
+  useByDay, useCustomCategories, useDayTransactions, useMonths, useSummary,
+} from "../lib/queries";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -29,6 +31,7 @@ export function CalendarPage() {
   const byDayQ = useByDay(monthsQuery.isLoading ? undefined : month);
   const summaryQ = useSummary(monthsQuery.isLoading ? undefined : month);
   const dayTxnsQ = useDayTransactions(selectedDate);
+  const customCategories = useCustomCategories().list;
 
   function move(delta: number) {
     setSelectedMonth(shiftMonth(month, delta));
@@ -105,7 +108,7 @@ export function CalendarPage() {
             ) : dayTxns.length === 0 ? (
               <p className="text-sm text-label-alt">이 날은 거래가 없습니다.</p>
             ) : (
-              <TransactionList items={dayTxns} monthHeaders={false} />
+              <TransactionList items={dayTxns} monthHeaders={false} customCategories={customCategories} />
             )}
           </>
         )}

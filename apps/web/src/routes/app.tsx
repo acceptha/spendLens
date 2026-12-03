@@ -7,6 +7,7 @@ import { Toast } from "../components/ui/Toast";
 import { TransactionList } from "../components/TransactionList";
 import { FilterBar } from "../components/FilterBar";
 import { ManualEntryForm } from "../components/ManualEntryForm";
+import { CategoryManager } from "../components/CategoryManager";
 import { SameMerchantBanner, type SameMerchantOffer } from "../components/SameMerchantBanner";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { paymentLabel, paymentOptions } from "../lib/paymentMethods";
@@ -21,6 +22,7 @@ import {
   useApplyToMerchant,
   usePaymentMethods,
   usePaymentMethodOverride,
+  useCustomCategories,
 } from "../lib/queries";
 
 export function AppPage() {
@@ -60,6 +62,7 @@ export function AppPage() {
   const applyToMerchant = useApplyToMerchant();
   const paymentOverride = usePaymentMethodOverride();
   const paymentMethodsQ = usePaymentMethods();
+  const customCategories = useCustomCategories();
   // 결제수단: 이름 맵, 칩에서 고를 수 있는 값, 필터에 보일 값(실제로 쓰인 것만).
   const payment = useMemo(() => {
     const rows = paymentMethodsQ.data ?? [];
@@ -120,6 +123,7 @@ export function AppPage() {
           fileName={uploadingName}
         />
         <ManualEntryForm />
+        <CategoryManager />
       </div>
       <FilterBar
         month={month}
@@ -131,6 +135,7 @@ export function AppPage() {
         paymentMethod={paymentMethod}
         setPaymentMethod={setPaymentMethod}
         paymentOptions={payment.filterOptions}
+        customCategories={customCategories.list}
       />
       <div className="max-w-4xl mx-auto p-4 sm:p-8">
         {txnsQuery.isError && (
@@ -142,6 +147,7 @@ export function AppPage() {
             pending={applyToMerchant.isPending}
             onApply={applyOffer}
             onDismiss={() => setOffer(null)}
+            categoryNames={customCategories.names}
           />
         )}
         {txnsQuery.isPending ? (
@@ -151,6 +157,7 @@ export function AppPage() {
             <TransactionList
               items={txns}
               truncated={hasMore}
+              customCategories={customCategories.list}
               onCategoryChange={changeCategory}
               onEssentialChange={(id, override) =>
                 essentialOverride.mutate({ id, essentialOverride: override })}

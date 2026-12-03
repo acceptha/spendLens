@@ -6,9 +6,9 @@ import { Button } from "../components/ui/Button";
 import { ErrorText } from "../components/ui/ErrorText";
 import { Select } from "../components/ui/Select";
 import { TextField } from "../components/ui/TextField";
-import { BUDGETABLE_CATEGORIES, TOTAL_KEY, budgetLabel } from "../lib/categories";
+import { TOTAL_KEY, budgetLabel, budgetableCategories } from "../lib/categories";
 import { currentMonthKST } from "../lib/month";
-import { useBudgetStatus, useMonths, useSaveBudget } from "../lib/queries";
+import { useBudgetStatus, useCustomCategories, useMonths, useSaveBudget } from "../lib/queries";
 
 /** 숫자만 받는 금액 입력 폼. 빈 값 제출 = null(예산 해제). */
 function AmountForm({ label, initial, onSubmit, onCancel, pending }: {
@@ -56,6 +56,7 @@ export function BudgetPage() {
 
   const statusQ = useBudgetStatus(month);
   const save = useSaveBudget();
+  const custom = useCustomCategories();
   const [editing, setEditing] = useState<string | null>(null);
   const [addCategory, setAddCategory] = useState("");
   const [addAmount, setAddAmount] = useState("");
@@ -63,7 +64,7 @@ export function BudgetPage() {
   const status = statusQ.data;
   const editable = status?.is_current ?? month === current;
   const items = status?.items ?? [];
-  const unused = [TOTAL_KEY, ...BUDGETABLE_CATEGORIES].filter(
+  const unused = [TOTAL_KEY, ...budgetableCategories(custom.list)].filter(
     (c) => !items.some((i) => i.category === c),
   );
 
@@ -109,10 +110,10 @@ export function BudgetPage() {
         <ul className="space-y-3">
           {items.map((item) => (
             <li key={item.category} className="border border-line rounded p-4 space-y-2">
-              <BudgetBar item={item} />
+              <BudgetBar item={item} names={custom.names} />
               {editable && (editing === item.category ? (
                 <AmountForm
-                  label={`${budgetLabel(item.category)} 예산`}
+                  label={`${budgetLabel(item.category, custom.names)} 예산`}
                   initial={String(Number(item.budget))}
                   pending={save.isPending}
                   onSubmit={(a) => submit(item.category, a)}
@@ -123,7 +124,7 @@ export function BudgetPage() {
                   variant="text"
                   size="xs"
                   onClick={() => setEditing(item.category)}
-                  aria-label={`편집: ${budgetLabel(item.category)}`}
+                  aria-label={`편집: ${budgetLabel(item.category, custom.names)}`}
                 >
                   편집
                 </Button>
@@ -152,7 +153,7 @@ export function BudgetPage() {
             onChange={(e) => setAddCategory(e.target.value)}
           >
             <option value="">카테고리 선택</option>
-            {unused.map((c) => <option key={c} value={c}>{budgetLabel(c)}</option>)}
+            {unused.map((c) => <option key={c} value={c}>{budgetLabel(c, custom.names)}</option>)}
           </Select>
           <TextField
             aria-label="예산 추가 금액"

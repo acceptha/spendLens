@@ -9,6 +9,7 @@ const { fetchReportMock, generateInsightMock } = vi.hoisted(() => ({
 }));
 vi.mock("../lib/api", () => ({
   fetchMonthlyReport: fetchReportMock, generateInsight: generateInsightMock, api: {},
+  fetchCategories: vi.fn().mockResolvedValue([]),
 }));
 
 import { ReportPage } from "./report";

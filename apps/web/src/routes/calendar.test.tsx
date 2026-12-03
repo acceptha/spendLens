@@ -12,6 +12,7 @@ const { fetchMonthsMock, fetchByDayMock, fetchSummaryMock, fetchTransactionsMock
   }),
 );
 vi.mock("../lib/api", () => ({
+  fetchCategories: vi.fn().mockResolvedValue([]),
   fetchMonths: fetchMonthsMock,
   fetchByDay: fetchByDayMock,
   fetchSummary: fetchSummaryMock,
