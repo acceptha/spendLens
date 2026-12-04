@@ -35,11 +35,11 @@ async def _txn(pool, email, d, amount, *, canceled=False, category="etc"):
 async def test_by_day_groups_expense_and_income_per_date(test_db_pool):
     async with await _client() as ac:
         h, email = await _signup(ac)
-        await _txn(test_db_pool, email, "2026-03-10", 10000, category="coffee")
-        await _txn(test_db_pool, email, "2026-03-10", 5000, category="lunch")
+        await _txn(test_db_pool, email, "2026-03-10", 10000, category="snack")
+        await _txn(test_db_pool, email, "2026-03-10", 5000, category="food")
         await _txn(test_db_pool, email, "2026-03-25", -3000000, category="income")
         await _txn(test_db_pool, email, "2026-03-25", 20000, category="shopping")
-        await _txn(test_db_pool, email, "2026-04-01", 999, category="coffee")  # 다른 달
+        await _txn(test_db_pool, email, "2026-04-01", 999, category="snack")  # 다른 달
         r = await ac.get("/dashboard/by-day?month=2026-03", headers=h)
     assert r.status_code == 200, r.text
     days = {d["date"]: d for d in r.json()}
@@ -56,7 +56,7 @@ async def test_by_day_nets_cancel_and_excludes_transfers(test_db_pool):
         h, email = await _signup(ac)
         await _txn(test_db_pool, email, "2026-03-27", 25000, category="shopping")
         await _txn(test_db_pool, email, "2026-03-27", -25000, canceled=True, category="shopping")
-        await _txn(test_db_pool, email, "2026-03-27", 7000, category="coffee")
+        await _txn(test_db_pool, email, "2026-03-27", 7000, category="snack")
         await _txn(test_db_pool, email, "2026-03-28", 500000, category="transfer")
         days = (await ac.get("/dashboard/by-day?month=2026-03", headers=h)).json()
         summary = (await ac.get("/dashboard/summary?month=2026-03", headers=h)).json()

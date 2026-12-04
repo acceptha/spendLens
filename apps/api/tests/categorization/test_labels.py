@@ -7,5 +7,5 @@ def test_labels_cover_all_categories():
 
 
 def test_category_label_falls_back_to_key():
-    assert category_label("coffee") == "커피"
+    assert category_label("snack") == "간식"
     assert category_label("no_such_key") == "no_such_key"

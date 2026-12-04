@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from app.auth.deps import current_user_id
 from app.categories.service import category_exists
-from app.categorization.essential import ESSENTIAL_CATEGORIES
 from app.categorization.merchant import normalize_merchant
 from app.categorization.service import classify as classify_category
 from app.categorization.service import learned_categories
@@ -17,7 +16,6 @@ from app.parsers import ParseError, ParseResult, detect
 from app.parsers.xls import is_xls, xls_to_xlsx
 from app.transactions.schemas import (
     ApplyToMerchantResponse,
-    EssentialPatchRequest,
     ManualTransactionRequest,
     PaymentMethodNameRequest,
     PaymentMethodOut,
@@ -37,7 +35,6 @@ from app.transactions.service import (
     set_payment_method_name,
     today_kst,
     update_category,
-    update_essential,
     update_payment_method,
 )
 
@@ -58,21 +55,18 @@ _TXN_COLUMNS = """
     category AS auto_category,
     user_category_override,
     effective_category,
-    essential_override,
-    COALESCE(essential_override, effective_category = ANY({essential_param}::text[]))
-      AS effective_essential,
     effective_payment_method AS payment_method,
     payment_method_override
 """
 
 # 고정 상수끼리만 결합(사용자 입력 없음) → S608 오탐.
-_LIST_SQL = "SELECT " + _TXN_COLUMNS.format(essential_param="$8") + """
+_LIST_SQL = "SELECT " + _TXN_COLUMNS + """
     FROM transactions
     WHERE user_id = $1
       AND ($2::date IS NULL OR (txn_date >= $2 AND txn_date < $3))
       AND ($4::text[] IS NULL OR effective_category = ANY($4))
       AND ($5::text IS NULL OR merchant_raw ILIKE '%' || $5 || '%')
-      AND ($9::text IS NULL OR effective_payment_method = $9)
+      AND ($8::text IS NULL OR effective_payment_method = $8)
     ORDER BY txn_date DESC, txn_time DESC NULLS LAST, created_at DESC, id
     LIMIT $6 OFFSET $7
 """  # noqa: S608
@@ -92,10 +86,7 @@ def _parse_statement(file_bytes: bytes) -> tuple[str, ParseResult]:
     return source_type, parser(file_bytes)
 
 
-_ONE_SQL = (
-    "SELECT " + _TXN_COLUMNS.format(essential_param="$2")  # noqa: S608
-    + " FROM transactions WHERE id = $1"
-)
+_ONE_SQL = "SELECT " + _TXN_COLUMNS + " FROM transactions WHERE id = $1"  # noqa: S608
 
 
 @router.post("/upload", response_model=UploadResponse)
@@ -223,7 +214,7 @@ async def list_transactions(
             _LIST_SQL,
             user_id, month_from, month_to, categories,
             _escape_like(search) if search else None, limit, offset,
-            list(ESSENTIAL_CATEGORIES), payment_method or None,
+            payment_method or None,
         )
     return [TransactionOut(**dict(r)) for r in rows]
 
@@ -289,20 +280,6 @@ async def apply_to_merchant(
     return ApplyToMerchantResponse(updated=updated)
 
 
-@router.patch("/{transaction_id}/essential", status_code=204)
-async def patch_transaction_essential(
-    transaction_id: UUID,
-    req: EssentialPatchRequest,
-    user_id: UUID = Depends(current_user_id),  # noqa: B008
-) -> None:
-    async with acquire() as conn:
-        updated = await update_essential(
-            conn, user_id, transaction_id, req.essential_override
-        )
-    if not updated:
-        raise HTTPException(status_code=404, detail="NOT_FOUND")
-
-
 @router.delete("/{transaction_id}", status_code=204)
 async def delete_transaction(
     transaction_id: UUID,
@@ -345,5 +322,5 @@ async def create_transaction(
             merchant=req.merchant, category=category,
             payment_method=req.payment_method,
         )
-        row = await conn.fetchrow(_ONE_SQL, txn_id, list(ESSENTIAL_CATEGORIES))
+        row = await conn.fetchrow(_ONE_SQL, txn_id)
     return TransactionOut(**dict(row))

@@ -73,17 +73,17 @@ async def test_filter_by_category(test_db_pool):
         token, email = await _signup_and_token(ac)
         async with test_db_pool.acquire() as conn:
             await _seed_txn(
-                conn, email, txn_date="2026-05-01", amount=1, merchant="X", category="coffee"
+                conn, email, txn_date="2026-05-01", amount=1, merchant="X", category="snack"
             )
             await _seed_txn(
-                conn, email, txn_date="2026-05-02", amount=2, merchant="Y", category="lunch"
+                conn, email, txn_date="2026-05-02", amount=2, merchant="Y", category="food"
             )
             await _seed_txn(
                 conn, email, txn_date="2026-05-03", amount=3, merchant="Z", category="shopping"
             )
 
         r = await ac.get(
-            "/transactions?category=coffee,lunch",
+            "/transactions?category=snack,food",
             headers={"Authorization": f"Bearer {token}"},
         )
         assert r.status_code == 200
@@ -99,9 +99,9 @@ async def test_filter_by_category_uses_effective_override(test_db_pool):
             # auto=unknown, override=groceries → effective=groceries → category=groceries 필터 통과
             await _seed_txn(conn, email, txn_date="2026-05-10", amount=1000,
                             merchant="OVERRIDDEN", category="unknown", override="groceries")
-            # auto=coffee, override=NULL → effective=coffee → category=groceries 필터 통과 안 함
+            # auto=snack, override=NULL → effective=snack → category=groceries 필터 통과 안 함
             await _seed_txn(conn, email, txn_date="2026-05-11", amount=2000,
-                            merchant="STARBUCKS", category="coffee")
+                            merchant="STARBUCKS", category="snack")
 
         r = await ac.get(
             "/transactions?category=groceries",
@@ -224,11 +224,11 @@ async def test_empty_category_csv_returns_all(test_db_pool):
         async with test_db_pool.acquire() as conn:
             await _seed_txn(
                 conn, email, txn_date="2026-05-01", amount=1,
-                merchant="A", category="coffee",
+                merchant="A", category="snack",
             )
             await _seed_txn(
                 conn, email, txn_date="2026-05-02", amount=2,
-                merchant="B", category="lunch",
+                merchant="B", category="food",
             )
 
         r = await ac.get(

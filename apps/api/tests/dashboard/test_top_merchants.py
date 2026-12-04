@@ -43,7 +43,7 @@ async def test_top_merchants_groups_by_normalized(test_db_pool):
                 await conn.execute(
                     "INSERT INTO transactions (user_id, source_type, txn_date, amount, "
                     "merchant_raw, merchant_normalized, category, dedup_hash, raw_row) "
-                    "VALUES ($1,'test','2026-05-15',5000,$2,'스타벅스','coffee',$3,'{}'::jsonb)",
+                    "VALUES ($1,'test','2026-05-15',5000,$2,'스타벅스','snack',$3,'{}'::jsonb)",
                     uid, raw, str(uuid4()))
 
         r = await ac.get("/dashboard/top-merchants?month=2026-05&limit=5",

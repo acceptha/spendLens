@@ -14,7 +14,12 @@ from uuid import UUID
 
 import asyncpg
 
-from app.categorization.essential import ESSENTIAL_CATEGORIES, NON_SPENDING_CATEGORIES
+from app.categorization.cost_type import (
+    FIXED,
+    FIXED_CATEGORIES,
+    NON_SPENDING_CATEGORIES,
+    VARIABLE,
+)
 
 _MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
@@ -179,28 +184,45 @@ async def by_payment_method(conn: asyncpg.Connection, user_id: UUID, month: str)
     return [dict(r) for r in rows]
 
 
-async def by_essential(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
+async def by_cost_type(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
+    """고정비·변동비 합계와 그 안의 카테고리별 지출. 항상 [고정비, 변동비] 순서로 둘 다 돌려준다.
+
+    기준은 summary와 같다(취소 상계, 이체·저축 제외) → 두 합계를 더하면 월 지출 총액.
+    합계가 0 이하인 카테고리(다른 달 거래의 취소만 있는 경우)는 합계에는 넣고 목록에서는 숨긴다.
+    고정비 여부는 카테고리가 정한다: 기본 카테고리는 FIXED_CATEGORIES, 추가 카테고리는
+    user_categories.cost_type.
+    """
     start, end = month_range(month)
-    # 이체/저축(성격 불명·비소비)은 필수/비필수 지출 분석에서 제외(effective 카테고리 기준 —
-    # 사용자가 이체를 실제 지출 카테고리로 재분류하면 자동으로 다시 포함됨).
     rows = await conn.fetch(
         f"""
-        SELECT essential,
-               COALESCE(SUM(amount), 0)::numeric AS amount,
-               COUNT(*) FILTER (WHERE amount > 0) AS count
-        FROM (
-            SELECT amount,
-                   COALESCE(essential_override, effective_category = ANY($4::text[])) AS essential
-            FROM transactions
-            WHERE user_id = $1 AND txn_date >= $2 AND txn_date < $3
-              AND {SPEND_SQL.format(ns="$5")}
-        ) t
-        GROUP BY essential
-        ORDER BY essential DESC
+        SELECT t.effective_category AS category,
+               (t.effective_category = ANY($5::text[])
+                OR COALESCE(uc.cost_type = 'fixed', false)) AS is_fixed,
+               SUM(t.amount)::numeric AS amount,
+               COUNT(*) FILTER (WHERE t.amount > 0) AS count
+        FROM transactions t
+        LEFT JOIN user_categories uc
+          ON uc.user_id = t.user_id AND uc.key = t.effective_category
+        WHERE t.user_id = $1 AND t.txn_date >= $2 AND t.txn_date < $3
+          AND {SPEND_SQL.format(ns="$4")}
+        GROUP BY t.effective_category, uc.cost_type
+        ORDER BY amount DESC
         """,  # noqa: S608
-        user_id, start, end, list(ESSENTIAL_CATEGORIES), list(NON_SPENDING_CATEGORIES),
+        user_id, start, end, list(NON_SPENDING_CATEGORIES), list(FIXED_CATEGORIES),
     )
-    return [{"essential": r["essential"], "amount": r["amount"], "count": r["count"]} for r in rows]
+    buckets = {
+        t: {"cost_type": t, "amount": Decimal(0), "count": 0, "categories": []}
+        for t in (FIXED, VARIABLE)
+    }
+    for r in rows:
+        bucket = buckets[FIXED if r["is_fixed"] else VARIABLE]
+        bucket["amount"] += r["amount"]
+        bucket["count"] += r["count"]
+        if r["amount"] > 0:
+            bucket["categories"].append(
+                {"category": r["category"], "amount": r["amount"], "count": r["count"]}
+            )
+    return list(buckets.values())
 
 
 async def cashflow_by_month(conn: asyncpg.Connection, user_id: UUID, last_n: int) -> list[dict]:

@@ -41,7 +41,7 @@ async def _seed_pair_and_purchase(pool, email):
     await _txn(pool, email, "2026-03-27", 25000, category="shopping", merchant="취소가게")
     await _txn(pool, email, "2026-03-27", -25000, canceled=True, category="shopping",
                merchant="취소가게")
-    await _txn(pool, email, "2026-03-10", 10000, category="coffee", merchant="카페")
+    await _txn(pool, email, "2026-03-10", 10000, category="snack", merchant="카페")
 
 
 async def test_summary_nets_out_canceled_pair(test_db_pool):
@@ -62,17 +62,17 @@ async def test_by_category_and_top_merchants_hide_fully_canceled(test_db_pool):
         await _seed_pair_and_purchase(test_db_pool, email)
         cats = (await ac.get("/dashboard/by-category?month=2026-03", headers=h)).json()
         merchants = (await ac.get("/dashboard/top-merchants?month=2026-03", headers=h)).json()
-    assert [(c["category"], float(c["amount"])) for c in cats] == [("coffee", 10000)]
+    assert [(c["category"], float(c["amount"])) for c in cats] == [("snack", 10000)]
     assert [m["merchant_raw"] for m in merchants] == ["카페"]
 
 
-async def test_by_essential_and_cashflow_net_out_canceled(test_db_pool):
+async def test_by_cost_type_and_cashflow_net_out_canceled(test_db_pool):
     async with await _client() as ac:
         h, email = await _signup(ac)
         await _seed_pair_and_purchase(test_db_pool, email)
-        ess = (await ac.get("/dashboard/by-essential?month=2026-03", headers=h)).json()
+        cost = (await ac.get("/dashboard/by-cost-type?month=2026-03", headers=h)).json()
         flow = (await ac.get("/dashboard/cashflow-by-month", headers=h)).json()
-    assert sum(float(e["amount"]) for e in ess) == 10000
+    assert sum(float(b["amount"]) for b in cost) == 10000
     assert [(f["month"], float(f["expense"]), float(f["income"])) for f in flow] == [
         ("2026-03", 10000, 0)
     ]

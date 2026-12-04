@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import asyncpg
 
-from app.categorization.essential import NON_SPENDING_CATEGORIES
+from app.categorization.cost_type import NON_SPENDING_CATEGORIES
 from app.categorization.rulebook import CATEGORIES
 from app.dashboard.service import SPEND_SQL, month_range, validate_month
 

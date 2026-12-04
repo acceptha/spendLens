@@ -72,7 +72,7 @@ async def test_create_rejects_duplicate_and_builtin_names(test_db_pool):
         h, _ = await _signup(ac)
         await _add(ac, h, "Pet")
         dup = await ac.post("/categories", headers=h, json={"name": "pet"})  # 대소문자 무시
-        builtin = await ac.post("/categories", headers=h, json={"name": "커피"})
+        builtin = await ac.post("/categories", headers=h, json={"name": "간식"})
     assert dup.status_code == 409
     assert dup.json()["detail"] == "DUPLICATE_CATEGORY_NAME"
     assert builtin.status_code == 409
@@ -114,7 +114,7 @@ async def test_rename_category(test_db_pool):
         missing = await ac.patch(
             "/categories/custom:000000000000", headers=h, json={"name": "x"})
         listed = (await ac.get("/categories", headers=h)).json()
-    assert ok.json() == {"key": key, "name": "강아지"}
+    assert ok.json() == {"key": key, "name": "강아지", "cost_type": "variable"}
     assert same.status_code == 200  # 자기 이름 그대로는 중복이 아니다
     assert dup.status_code == 409
     assert builtin.status_code == 409
@@ -140,15 +140,15 @@ async def test_assign_custom_category_to_transaction(test_db_pool):
         cats = (await ac.get("/dashboard/by-category?month=2026-03", headers=h)).json()
         summary = (await ac.get("/dashboard/summary?month=2026-03", headers=h)).json()
         trend = (await ac.get("/dashboard/category-trend", headers=h)).json()
-        ess = (await ac.get("/dashboard/by-essential?month=2026-03", headers=h)).json()
+        cost = (await ac.get("/dashboard/by-cost-type?month=2026-03", headers=h)).json()
     assert r.status_code == 200, r.text
     assert [(t["id"], t["effective_category"]) for t in rows] == [(txn, key)]
-    assert rows[0]["effective_essential"] is False  # 추가 카테고리 기본값은 '선택'
     assert [(c["category"], float(c["amount"])) for c in cats] == [(key, 10000)]
     assert float(summary["total_amount"]) == 10000  # 지출에 포함
     assert [c["category"] for c in trend["categories"]] == [key]
-    assert [(e["essential"], float(e["amount"])) for e in ess if float(e["amount"])] == [
-        (False, 10000)]
+    # 추가 카테고리 기본값은 변동비
+    assert [(b["cost_type"], float(b["amount"])) for b in cost] == [
+        ("fixed", 0), ("variable", 10000)]
 
 
 async def test_assign_rejects_unknown_or_foreign_custom_category(test_db_pool):
@@ -279,3 +279,45 @@ async def test_insight_uses_custom_category_name(test_db_pool):
     titles = [x["title"] for x in r.json()["highlights"]]
     assert "반려동물 최다 지출" in titles
     assert not any("custom:" in t for t in titles)
+
+
+# --- 고정비/변동비 ---
+
+async def test_custom_category_cost_type_defaults_to_variable_and_can_be_set(test_db_pool):
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        default = await ac.post("/categories", headers=h, json={"name": "반려동물"})
+        fixed = await ac.post(
+            "/categories", headers=h, json={"name": "헬스장", "cost_type": "fixed"})
+        bad = await ac.post("/categories", headers=h, json={"name": "x", "cost_type": "essential"})
+        listed = (await ac.get("/categories", headers=h)).json()
+    assert default.json()["cost_type"] == "variable"
+    assert fixed.status_code == 201 and fixed.json()["cost_type"] == "fixed"
+    assert bad.status_code == 422
+    assert [(c["name"], c["cost_type"]) for c in listed] == [
+        ("반려동물", "variable"), ("헬스장", "fixed")]
+
+
+async def test_patch_category_changes_only_what_is_sent(test_db_pool):
+    async with await _client() as ac:
+        h, _ = await _signup(ac)
+        key = await _add(ac, h)
+        name = (await ac.get("/categories", headers=h)).json()[0]["name"]
+        to_fixed = await ac.patch(f"/categories/{key}", headers=h, json={"cost_type": "fixed"})
+        renamed = await ac.patch(f"/categories/{key}", headers=h, json={"name": "새 이름"})
+        empty = await ac.patch(f"/categories/{key}", headers=h, json={})
+    assert to_fixed.json() == {"key": key, "name": name, "cost_type": "fixed"}
+    assert renamed.json() == {"key": key, "name": "새 이름", "cost_type": "fixed"}  # 유지
+    assert empty.status_code == 422
+
+
+async def test_fixed_custom_category_counts_as_fixed_cost(test_db_pool):
+    async with await _client() as ac:
+        h, email = await _signup(ac)
+        key = await _add(ac, h)
+        txn = await _txn(test_db_pool, email)
+        await ac.patch(f"/transactions/{txn}", headers=h, json={"category": key})
+        await ac.patch(f"/categories/{key}", headers=h, json={"cost_type": "fixed"})
+        cost = (await ac.get("/dashboard/by-cost-type?month=2026-03", headers=h)).json()
+    assert [(b["cost_type"], float(b["amount"]), [c["category"] for c in b["categories"]])
+            for b in cost] == [("fixed", 10000, [key]), ("variable", 0, [])]

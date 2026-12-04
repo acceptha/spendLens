@@ -1,6 +1,7 @@
 """전역 카테고리 캐시 (Redis).
 
-키: `category:v1:{normalized_merchant_name}` — 모든 사용자 공유.
+키: `category:v2:{normalized_merchant_name}` — 모든 사용자 공유.
+v2: 카테고리 키 통합(식비·간식·주거, 마이그레이션 0014) — v1에 남은 옛 키를 읽지 않게 올렸다.
 값: 카테고리 enum 문자열. TTL 없음 (영구). LLM 호출 결과 보존이 목적.
 
 정규화는 `categorization.merchant.normalize_merchant`(별칭 테이블 + 휴리스틱)에
@@ -9,7 +10,7 @@
 from app.categorization.merchant import normalize_merchant
 from app.redis_client import acquire_redis
 
-_KEY_PREFIX = "category:v1:"
+_KEY_PREFIX = "category:v2:"
 
 __all__ = ["normalize_merchant", "get", "set"]
 

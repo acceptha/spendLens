@@ -38,9 +38,6 @@ class TransactionOut(BaseModel):
     auto_category: str
     user_category_override: str | None
     effective_category: str
-    # W4 — 필수/비필수 (파생)
-    essential_override: bool | None
-    effective_essential: bool
     # 결제수단 키(app.transactions.payment) — 사용자가 고친 값이 있으면 그 값, 없으면 자동값
     payment_method: str
     payment_method_override: str | None
@@ -76,10 +73,6 @@ class TransactionPatchResponse(BaseModel):
 
 class ApplyToMerchantResponse(BaseModel):
     updated: int
-
-
-class EssentialPatchRequest(BaseModel):
-    essential_override: bool | None
 
 
 class PaymentMethodPatchRequest(BaseModel):

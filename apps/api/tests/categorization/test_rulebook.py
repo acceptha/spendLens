@@ -6,12 +6,12 @@ from app.categorization.rulebook import CATEGORIES, match
 @pytest.mark.parametrize(
     "merchant,expected",
     [
-        ("스타벅스 강남점", "coffee"),
-        ("STARBUCKS COFFEE", "coffee"),
-        ("이디야커피 역삼", "coffee"),
-        ("김밥천국", "lunch"),
-        ("맥도날드 잠실점", "lunch"),
-        ("BBQ 치킨 잠실", "snack_late"),
+        ("스타벅스 강남점", "snack"),
+        ("STARBUCKS COFFEE", "snack"),
+        ("이디야커피 역삼", "snack"),
+        ("김밥천국", "food"),
+        ("맥도날드 잠실점", "food"),
+        ("BBQ 치킨 잠실", "snack"),
         ("이마트 성수점", "groceries"),
         ("코스트코 양재", "groceries"),
         ("CGV 왕십리", "entertainment"),
@@ -41,11 +41,11 @@ def test_rulebook_returns_none_for_empty_string():
     assert match("") is None
 
 
-def test_categories_enum_has_unknown_and_19_total():
+def test_categories_enum_has_unknown_and_16_total():
     assert "unknown" in CATEGORIES
     assert "savings" in CATEGORIES
     assert "insurance" in CATEGORIES
     assert "income" in CATEGORIES
     assert "transfer" in CATEGORIES
     assert "housing" in CATEGORIES
-    assert len(CATEGORIES) == 19
+    assert len(CATEGORIES) == 16

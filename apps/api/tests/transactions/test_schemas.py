@@ -21,8 +21,8 @@ def test_patch_request_rejects_invalid_category():
         TransactionPatchRequest(category="totally_not_a_category")
 
 
-def test_builtin_categories_has_19_options():
-    assert len(CATEGORIES) == 19
+def test_builtin_categories_has_16_options():
+    assert len(CATEGORIES) == 16
     assert "unknown" in CATEGORIES
     assert "savings" in CATEGORIES
 

@@ -58,17 +58,7 @@ async def test_category_override_invalidates(test_db_pool, user_id):
         txn = await _insert_txn(conn, user_id)
         await _cache(conn, user_id, "2026-05")
         await conn.execute(
-            "UPDATE transactions SET user_category_override = 'coffee' WHERE id = $1", txn
-        )
-        assert await _cached_months(conn, user_id) == []
-
-
-async def test_essential_override_invalidates(test_db_pool, user_id):
-    async with test_db_pool.acquire() as conn:
-        txn = await _insert_txn(conn, user_id)
-        await _cache(conn, user_id, "2026-05")
-        await conn.execute(
-            "UPDATE transactions SET essential_override = true WHERE id = $1", txn
+            "UPDATE transactions SET user_category_override = 'snack' WHERE id = $1", txn
         )
         assert await _cached_months(conn, user_id) == []
 

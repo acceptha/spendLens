@@ -8,6 +8,7 @@
 import re
 from pathlib import Path
 
+from app.categorization.cost_type import FIXED_CATEGORIES
 from app.categorization.labels import CATEGORY_LABELS
 from app.categorization.rulebook import CATEGORIES
 from app.transactions.schemas import TransactionPatchRequest
@@ -30,3 +31,10 @@ def test_web_category_labels_match_rulebook():
     assert block, "CATEGORY_LABELS 블록을 찾지 못했습니다"
     web_keys = set(re.findall(r"^\s*(\w+):", block.group(1), re.M))
     assert web_keys == set(CATEGORIES)
+
+
+def test_web_fixed_categories_match_server():
+    src = _WEB_CATEGORIES.read_text(encoding="utf-8")
+    block = re.search(r"FIXED_CATEGORIES\s*=\s*\[(.*?)\]", src, re.S)
+    assert block, "FIXED_CATEGORIES 블록을 찾지 못했습니다"
+    assert set(re.findall(r'"(\w+)"', block.group(1))) == set(FIXED_CATEGORIES)

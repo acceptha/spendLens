@@ -6,7 +6,8 @@
 
 - 자동 분류(룰북·LLM)는 기본 카테고리만 낸다. 추가 카테고리는 사용자가 지정할 때 붙고,
   한 번 지정하면 같은 가맹점의 다음 업로드에 이어진다(categorization.learned_categories).
-- 추가 카테고리는 지출 카테고리다: 지출 집계에 포함되고, 필수 여부 기본값은 '선택'.
+- 추가 카테고리는 지출 카테고리다: 지출 집계에 포함되고, 고정비/변동비는 사용자가 고른다
+  (cost_type, 기본 'variable').
 """
 import re
 import secrets
@@ -14,6 +15,7 @@ from uuid import UUID
 
 import asyncpg
 
+from app.categorization.cost_type import VARIABLE
 from app.categorization.labels import CATEGORY_LABELS
 from app.categorization.rulebook import CATEGORIES
 
@@ -60,7 +62,8 @@ async def category_exists(conn: asyncpg.Connection, user_id: UUID, key: str) -> 
 
 async def list_categories(conn: asyncpg.Connection, user_id: UUID) -> list[dict]:
     rows = await conn.fetch(
-        "SELECT key, name FROM user_categories WHERE user_id = $1 ORDER BY created_at, key",
+        "SELECT key, name, cost_type FROM user_categories "
+        "WHERE user_id = $1 ORDER BY created_at, key",
         user_id,
     )
     return [dict(r) for r in rows]
@@ -76,7 +79,9 @@ def _check_builtin_name(name: str) -> None:
         raise DuplicateNameError(name)
 
 
-async def create_category(conn: asyncpg.Connection, user_id: UUID, name: str) -> dict:
+async def create_category(
+    conn: asyncpg.Connection, user_id: UUID, name: str, cost_type: str = VARIABLE,
+) -> dict:
     _check_builtin_name(name)
     async with conn.transaction():
         # 같은 사용자의 동시 추가를 줄 세워 한도 검사가 어긋나지 않게 한다.
@@ -90,32 +95,37 @@ async def create_category(conn: asyncpg.Connection, user_id: UUID, name: str) ->
         try:
             async with conn.transaction():
                 await conn.execute(
-                    "INSERT INTO user_categories (user_id, key, name) VALUES ($1, $2, $3)",
-                    user_id, key, name,
+                    "INSERT INTO user_categories (user_id, key, name, cost_type) "
+                    "VALUES ($1, $2, $3, $4)",
+                    user_id, key, name, cost_type,
                 )
         except asyncpg.UniqueViolationError as exc:
             raise DuplicateNameError(name) from exc
-    return {"key": key, "name": name}
+    return {"key": key, "name": name, "cost_type": cost_type}
 
 
-async def rename_category(
-    conn: asyncpg.Connection, user_id: UUID, key: str, name: str,
+async def update_category(
+    conn: asyncpg.Connection, user_id: UUID, key: str,
+    name: str | None = None, cost_type: str | None = None,
 ) -> dict | None:
-    """이름 변경. 없는(또는 남의) 카테고리면 None."""
-    _check_builtin_name(name)
+    """이름·고정비/변동비 변경(None은 그대로 둠). 없는(또는 남의) 카테고리면 None."""
+    if name is not None:
+        _check_builtin_name(name)
     async with conn.transaction():
         try:
             async with conn.transaction():
                 row = await conn.fetchrow(
-                    "UPDATE user_categories SET name = $3 WHERE user_id = $1 AND key = $2 "
-                    "RETURNING key, name",
-                    user_id, key, name,
+                    "UPDATE user_categories "
+                    "SET name = COALESCE($3, name), cost_type = COALESCE($4, cost_type) "
+                    "WHERE user_id = $1 AND key = $2 "
+                    "RETURNING key, name, cost_type",
+                    user_id, key, name, cost_type,
                 )
         except asyncpg.UniqueViolationError as exc:
             raise DuplicateNameError(name) from exc
         if row is None:
             return None
-        # 저장된 월간 인사이트 문장에 예전 이름이 들어 있을 수 있다.
+        # 저장된 월간 인사이트에 예전 이름이나 예전 고정비/변동비 기준이 들어 있을 수 있다.
         await conn.execute("DELETE FROM monthly_insights WHERE user_id = $1", user_id)
     return dict(row)
 

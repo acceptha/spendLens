@@ -24,7 +24,7 @@ async def _signup(ac):
 
 def _body(**over):
     base = {"kind": "expense", "txn_date": "2026-10-05", "amount": 4500,
-            "merchant": "  동네 분식  ", "category": "lunch"}
+            "merchant": "  동네 분식  ", "category": "food"}
     base.update(over)
     return base
 
@@ -36,7 +36,7 @@ async def test_create_expense_returns_row_and_counts_as_spending(test_db_pool):
         assert r.status_code == 201, r.text
         row = r.json()
         assert (row["merchant_raw"], float(row["amount"]), row["effective_category"]) == (
-            "동네 분식", 4500, "lunch")
+            "동네 분식", 4500, "food")
         assert row["source_type"] == "manual"
         assert row["merchant_normalized"]
 

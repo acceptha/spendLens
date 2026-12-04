@@ -105,7 +105,7 @@ async def _seed_override(test_db_pool, email, merchant_raw, override, *, d="2026
         await conn.execute(
             "INSERT INTO transactions (user_id, source_type, txn_date, amount, merchant_raw, "
             "merchant_normalized, category, user_category_override, dedup_hash, raw_row) "
-            "VALUES ($1,'test',$2,1000,$3,$4,'coffee',$5,$6,'{}'::jsonb)",
+            "VALUES ($1,'test',$2,1000,$3,$4,'snack',$5,$6,'{}'::jsonb)",
             uid, datetime.date.fromisoformat(d), merchant_raw,
             normalize_merchant(merchant_raw), override, str(uuid4()),
         )
@@ -115,9 +115,9 @@ async def _seed_override(test_db_pool, email, merchant_raw, override, *, d="2026
 async def test_upload_learns_category_from_users_past_override(auth_headers, test_db_pool):
     headers, app = auth_headers
     # 다른 지점이라도 같은 브랜드(정규화)면 학습 적용, 가장 최근 수정이 우선.
-    await _seed_override(test_db_pool, settings.admin_email, "스타벅스 역삼점", "dinner",
+    await _seed_override(test_db_pool, settings.admin_email, "스타벅스 역삼점", "food",
                          d="2026-01-01")
-    await _seed_override(test_db_pool, settings.admin_email, "스타벅스 선릉점", "snack_late",
+    await _seed_override(test_db_pool, settings.admin_email, "스타벅스 선릉점", "shopping",
                          d="2026-02-01")
 
     transport = ASGITransport(app=app)
@@ -132,7 +132,7 @@ async def test_upload_learns_category_from_users_past_override(auth_headers, tes
 
     uploaded = [t for t in rows if t["merchant_raw"] == "스타벅스 강남대로점"]
     assert uploaded, "fixture should contain 스타벅스 강남대로점"
-    assert uploaded[0]["auto_category"] == "snack_late"
+    assert uploaded[0]["auto_category"] == "shopping"
     assert uploaded[0]["user_category_override"] is None  # 학습은 자동 분류로 들어간다
 
 
@@ -143,7 +143,7 @@ async def test_upload_ignores_other_users_overrides(auth_headers, test_db_pool):
         await conn.execute(
             "INSERT INTO users (email, password_hash) VALUES ('_other@example.com', 'x')"
         )
-    await _seed_override(test_db_pool, "_other@example.com", "스타벅스 역삼점", "dinner")
+    await _seed_override(test_db_pool, "_other@example.com", "스타벅스 역삼점", "food")
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="https://test") as client:
@@ -155,4 +155,4 @@ async def test_upload_ignores_other_users_overrides(auth_headers, test_db_pool):
         rows = (await client.get("/transactions?limit=200", headers=headers)).json()
 
     starbucks = [t for t in rows if t["merchant_raw"] == "스타벅스 강남대로점"]
-    assert starbucks[0]["auto_category"] == "coffee"
+    assert starbucks[0]["auto_category"] == "snack"

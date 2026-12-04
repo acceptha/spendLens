@@ -25,7 +25,7 @@ async def _signup(ac):
 
 
 async def _txn(pool, email, *, source="woori_card_xlsx", last4="6247", amount=1000,
-               d="2026-03-10", category="coffee", canceled=False):
+               d="2026-03-10", category="snack", canceled=False):
     async with pool.acquire() as conn:
         uid = await conn.fetchval("SELECT id FROM users WHERE email=$1", email)
         return await conn.fetchval(
@@ -111,7 +111,7 @@ async def test_manual_entry_stores_chosen_payment_method(test_db_pool):
     async with await _client() as ac:
         h, _ = await _signup(ac)
         body = {"kind": "expense", "txn_date": "2026-03-10", "amount": 5000,
-                "merchant": "동네 분식", "category": "lunch"}
+                "merchant": "동네 분식", "category": "food"}
         cash = await ac.post("/transactions", headers=h, json={**body, "payment_method": "cash"})
         unset = await ac.post("/transactions", headers=h, json=body)
         bad = await ac.post("/transactions", headers=h, json={**body, "payment_method": "nope"})

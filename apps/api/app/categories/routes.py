@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth.deps import current_user_id
 from app.categories import service
-from app.categories.schemas import CategoryOut, CategoryRequest
+from app.categories.schemas import CategoryOut, CategoryPatchRequest, CategoryRequest
 from app.db import acquire
 
 router = APIRouter(prefix="/categories", tags=["categories"])
@@ -26,7 +26,7 @@ async def create_category(
 ) -> CategoryOut:
     try:
         async with acquire() as conn:
-            row = await service.create_category(conn, user_id, req.name)
+            row = await service.create_category(conn, user_id, req.name, req.cost_type)
     except service.DuplicateNameError as exc:
         raise HTTPException(status_code=409, detail="DUPLICATE_CATEGORY_NAME") from exc
     except service.LimitReachedError as exc:
@@ -37,15 +37,16 @@ async def create_category(
     return CategoryOut(**row)
 
 
-@router.patch("/{key}", response_model=CategoryOut, summary="카테고리 이름 변경")
-async def rename_category(
+@router.patch("/{key}", response_model=CategoryOut,
+              summary="카테고리 이름·고정비/변동비 변경")
+async def update_category(
     key: str,
-    req: CategoryRequest,
+    req: CategoryPatchRequest,
     user_id: UUID = Depends(current_user_id),  # noqa: B008
 ) -> CategoryOut:
     try:
         async with acquire() as conn:
-            row = await service.rename_category(conn, user_id, key, req.name)
+            row = await service.update_category(conn, user_id, key, req.name, req.cost_type)
     except service.DuplicateNameError as exc:
         raise HTTPException(status_code=409, detail="DUPLICATE_CATEGORY_NAME") from exc
     if row is None:
