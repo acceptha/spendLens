@@ -62,7 +62,8 @@
 ### 3.3 카테고리 자동 분류
 - **수정 학습**: 사용자가 직접 고친 카테고리는 같은 정규화 가맹점(브랜드)의 다음 업로드에 자동 분류로 적용(가장 최근 수정 우선, 사용자별). 룰북/LLM보다 먼저 — `categorization/service.learned_categories`.
 - **2단계**: 룰북(가맹점명 규칙) 우선 → 미매칭만 **Claude Haiku LLM** 분류.
-- **추가 카테고리**: 사용자가 자기만의 카테고리를 만들 수 있다(이름 1~20자, 사용자당 30개, 기본 카테고리·내 다른 카테고리와 이름 중복 불가). 키는 서버가 만든 `custom:<12 hex>`이고 거래의 `category`/`user_category_override`에 그대로 들어가 집계 쿼리는 그대로다. 자동 분류는 기본 카테고리만 내고, 추가 카테고리는 지출 카테고리이고 고정비/변동비를 사용자가 고른다(기본 변동비). 삭제하면 그 카테고리의 거래는 자동 분류값(직접 입력하며 고른 거래는 미분류)으로 돌아가고 그 카테고리의 예산이 지워진다. 관리 화면은 거래내역의 카테고리 필터 → "카테고리 추가·관리". 거래의 카테고리 칩 목록 아래 "+ 새 카테고리"로 만들면 그 거래에 바로 지정된다. 칩·필터의 카테고리 목록은 변동비 / 고정비 / 기타로 묶여 나온다.
+- **추가 카테고리**: 사용자가 자기만의 카테고리를 만들 수 있다(이름 1~20자, 사용자당 30개, 기본 카테고리·내 다른 카테고리와 이름 중복 불가). 키는 서버가 만든 `custom:<12 hex>`이고 거래의 `category`/`user_category_override`에 그대로 들어가 집계 쿼리는 그대로다. 자동 분류는 기본 카테고리만 내고, 추가 카테고리는 지출 카테고리이고 고정비/변동비를 사용자가 고른다(기본 변동비). 삭제하면 그 카테고리의 거래는 자동 분류값(직접 입력하며 고른 거래는 미분류)으로 돌아가고 그 카테고리의 예산이 지워진다. 관리 화면은 거래내역의 카테고리 필터 → "카테고리 추가·관리" 팝업(변동비·고정비 두 칸, 칸 아래에서 추가, 카테고리별 거래 수). 거래의 카테고리 칩 목록 아래 "+ 새 카테고리"로 만들면 그 거래에 바로 지정된다. 칩·필터의 카테고리 목록은 변동비 / 고정비 / 기타로 묶여 나온다.
+- **기본 카테고리 삭제**: 기본 카테고리도 사용자별로 삭제할 수 있다(`user_hidden_categories`). 미분류·저축·수입·이체는 삭제할 수 없다. 삭제하면 고르는 목록(칩·필터·직접 입력·예산)에서 빠지고, 그 카테고리의 거래는 미분류로(직접 지정한 거래는 자동 분류값으로) 바뀌며 예산이 지워진다. 이후 업로드·직접 입력의 자동 분류가 그 카테고리를 내면 미분류로 저장한다. 관리 팝업의 "삭제한 기본 카테고리"에서 되살릴 수 있고, 이미 바뀐 거래는 돌아오지 않는다.
 - **카테고리 고정 색**: 카테고리마다 색 하나(`apps/web/src/lib/categoryColors.ts`) — 칩·필터·도넛·추이 그래프가 같은 색을 쓴다. 추가 카테고리는 추가한 순서대로 배정.
 - 기본 카테고리 16종. 고정비 4(housing, telecom, insurance, subscription) · 변동비 9(food, snack, groceries, transport, health, entertainment, shopping, etc, unknown) · 지출 집계 밖 3(savings, income, transfer). 고정비/변동비는 카테고리가 정한다: 기본 카테고리는 `categorization/cost_type.py`, 사용자 추가 카테고리는 `user_categories.cost_type`(만들 때 선택, 기본 변동비).
 - **월간 LLM 예산 가드** — Redis 버킷에 비용 누적, 한도 초과 시 LLM 호출 차단(분류·인사이트 공유).
@@ -138,10 +139,12 @@
 | PATCH | `/transactions/{id}/payment-method` | 결제수단 지정 `{payment_method}`(null이면 자동값으로) | ✓ |
 | GET | `/transactions/payment-methods` | 내 거래에 쓰인 결제수단과 붙여 둔 이름 | ✓ |
 | PUT | `/transactions/payment-methods/name` | 결제수단(카드)에 이름 붙이기 `{method, name}`(빈 값이면 지움) | ✓ |
-| GET | `/categories` | 내가 추가한 카테고리 목록 | ✓ |
+| GET | `/categories` | 내가 추가한 카테고리 목록 `{key, name, cost_type, count}` | ✓ |
+| GET | `/categories/builtin` | 기본 카테고리 목록 `{key, hidden, deletable, count}` | ✓ |
 | POST | `/categories` | 카테고리 추가 `{name, cost_type?}` → 201 `{key, name, cost_type}`. 중복 409 `DUPLICATE_CATEGORY_NAME`, 한도 400 `CATEGORY_LIMIT_REACHED` | ✓ |
 | PATCH | `/categories/{key}` | 이름·고정비/변동비 변경 `{name?, cost_type?}` | ✓ |
-| DELETE | `/categories/{key}` | 삭제(쓰던 거래는 자동 분류값으로, 그 카테고리 예산 삭제) | ✓ |
+| DELETE | `/categories/{key}` | 삭제 — 추가 카테고리 또는 기본 카테고리(쓰던 거래는 자동 분류값·미분류로, 그 카테고리 예산 삭제). 삭제할 수 없는 기본 카테고리는 400 `CATEGORY_NOT_DELETABLE` | ✓ |
+| POST | `/categories/{key}/restore` | 삭제한 기본 카테고리 되살리기 | ✓ |
 | DELETE | `/transactions/{id}` | 거래 삭제(본인 것만, 하드 삭제 — 같은 명세서 재업로드 시 다시 들어옴) | ✓ |
 | GET | `/dashboard/summary` | 요약 지표(지출/수입/순저축/저축률) | ✓ |
 | GET | `/dashboard/by-category` | 카테고리별 지출 | ✓ |
