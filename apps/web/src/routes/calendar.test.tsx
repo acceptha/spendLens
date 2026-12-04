@@ -95,4 +95,12 @@ describe("CalendarPage", () => {
     await waitFor(() => expect(fetchByDayMock).toHaveBeenCalled());
     expect(screen.queryByText("로딩…")).not.toBeInTheDocument();
   });
+
+  it("jumps straight to a month picked from the title", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "2026년 9월" }));
+    fireEvent.click(screen.getByRole("button", { name: "2026년 3월" }));
+    expect(await screen.findByRole("heading", { name: "2026년 3월" })).toBeInTheDocument();
+    await waitFor(() => expect(fetchByDayMock).toHaveBeenCalledWith("2026-03"));
+  });
 });
