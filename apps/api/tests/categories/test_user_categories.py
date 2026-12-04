@@ -21,7 +21,7 @@ async def _signup(ac):
     return {"Authorization": f"Bearer {r.json()['access_token']}"}, email
 
 
-async def _txn(pool, email, *, d="2026-03-05", amount=10000, merchant="펫샵", category="etc"):
+async def _txn(pool, email, *, d="2026-03-05", amount=10000, merchant="펫샵", category="shopping"):
     async with pool.acquire() as conn:
         u = await conn.fetchrow("SELECT id FROM users WHERE email=$1", email)
         return str(await conn.fetchval(
@@ -348,7 +348,7 @@ async def test_builtin_list_shows_counts_and_deletable(test_db_pool):
         h, email = await _signup(ac)
         await _txn(test_db_pool, email, category="snack")
         builtin = await _builtin(ac, h)
-    assert len(builtin) == 16
+    assert len(builtin) == 20
     assert builtin["snack"] == {"key": "snack", "hidden": False, "deletable": True, "count": 1}
     assert [k for k, c in builtin.items() if not c["deletable"]] == [
         k for k in builtin if k in service.UNDELETABLE_BUILTINS]
@@ -392,7 +392,7 @@ async def test_delete_builtin_rejects_protected_categories(test_db_pool):
         h, _ = await _signup(ac)
         codes = [
             (await ac.delete(f"/categories/{k}", headers=h)).status_code
-            for k in ("unknown", "savings", "income", "transfer")
+            for k in ("unknown", "received", "card_payment", "own_transfer")
         ]
         r = await ac.delete("/categories/unknown", headers=h)
     assert codes == [400, 400, 400, 400]
@@ -442,3 +442,18 @@ async def test_restore_builtin(test_db_pool):
     assert builtin["snack"]["hidden"] is False
     assert builtin["snack"]["count"] == 0  # 미분류로 바뀐 거래는 돌아오지 않는다
     assert patch.status_code == 200
+
+
+async def test_deleted_income_category_falls_back_to_received(test_db_pool):
+    async with await _client() as ac:
+        h, email = await _signup(ac)
+        tid = await _txn(test_db_pool, email, amount=-3000000, merchant="월급", category="salary")
+        r = await ac.delete("/categories/salary", headers=h)
+        manual = await ac.post("/transactions", headers=h, json={
+            "txn_date": "2026-03-05", "amount": 100, "merchant": "3월 급여", "kind": "income"})
+    assert r.status_code == 204
+    async with test_db_pool.acquire() as conn:
+        cat = await conn.fetchval(
+            "SELECT effective_category FROM transactions WHERE id = $1::uuid", tid)
+    assert cat == "received"                      # 수입 카테고리는 미분류가 아니라 받은 돈으로
+    assert manual.json()["category"] == "received"

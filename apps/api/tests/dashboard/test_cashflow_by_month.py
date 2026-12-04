@@ -20,7 +20,7 @@ async def _signup(ac):
     return r.json()["access_token"], email
 
 
-async def _ins(conn, email, *, d, amount, category="etc"):
+async def _ins(conn, email, *, d, amount, category="shopping"):
     u = await conn.fetchrow("SELECT id FROM users WHERE email=$1", email)
     await conn.execute(
         "INSERT INTO transactions (user_id, source_type, txn_date, amount, merchant_raw, "
@@ -35,9 +35,9 @@ async def test_cashflow_excludes_transfer_savings_from_expense(test_db_pool):
         async with test_db_pool.acquire() as conn:
             this_month = datetime.date.today().strftime("%Y-%m")
             d = f"{this_month}-05"
-            await _ins(conn, email, d=d, amount=20000, category="etc")       # 지출
-            await _ins(conn, email, d=d, amount=50000, category="transfer")  # 제외
-            await _ins(conn, email, d=d, amount=30000, category="savings")   # 제외
+            await _ins(conn, email, d=d, amount=20000, category="shopping")       # 지출
+            await _ins(conn, email, d=d, amount=50000, category="own_transfer")  # 제외
+            await _ins(conn, email, d=d, amount=30000, category="card_payment")   # 제외
 
         r = await ac.get("/dashboard/cashflow-by-month?last_n=6",
                          headers={"Authorization": f"Bearer {token}"})
@@ -51,9 +51,9 @@ async def test_cashflow_by_month_splits_expense_income(test_db_pool):
         async with test_db_pool.acquire() as conn:
             this_month = datetime.date.today().strftime("%Y-%m")
             d = f"{this_month}-05"
-            await _ins(conn, email, d=d, amount=20000, category="etc")     # 지출
-            await _ins(conn, email, d=d, amount=-80000, category="income") # 수입
-            await _ins(conn, email, d=d, amount=-30000, category="transfer") # 이체 제외
+            await _ins(conn, email, d=d, amount=20000, category="shopping")     # 지출
+            await _ins(conn, email, d=d, amount=-80000, category="salary") # 수입
+            await _ins(conn, email, d=d, amount=-30000, category="own_transfer") # 이체 제외
 
         r = await ac.get("/dashboard/cashflow-by-month?last_n=6",
                          headers={"Authorization": f"Bearer {token}"})

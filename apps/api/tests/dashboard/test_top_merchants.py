@@ -63,7 +63,7 @@ async def test_top_merchants_excludes_transfer_savings(test_db_pool):
             await conn.execute(
                 "INSERT INTO transactions (user_id, source_type, txn_date, amount, "
                 "merchant_raw, category, dedup_hash, raw_row) "
-                "VALUES ($1,'test','2026-05-15',99999,'저축이체','savings',$2,'{}'::jsonb)",
+                "VALUES ($1,'test','2026-05-15',99999,'저축이체','card_payment',$2,'{}'::jsonb)",
                 uid, str(uuid4()))
 
         r = await ac.get("/dashboard/top-merchants?month=2026-05&limit=5",

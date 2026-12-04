@@ -17,7 +17,7 @@ async def user_id(test_db_pool):
 async def _insert_txn(conn, user_id, d="2026-05-03", amount=1000):
     return await conn.fetchval(
         "INSERT INTO transactions (user_id, source_type, txn_date, amount, merchant_raw, "
-        "category, dedup_hash, raw_row) VALUES ($1,'test',$2,$3,'M','etc',$4,'{}'::jsonb) "
+        "category, dedup_hash, raw_row) VALUES ($1,'test',$2,$3,'M','shopping',$4,'{}'::jsonb) "
         "RETURNING id",
         user_id, datetime.date.fromisoformat(d), amount, str(uuid4()),
     )

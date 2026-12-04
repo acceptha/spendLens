@@ -10,9 +10,13 @@ CATEGORIES: tuple[str, ...] = (
     "housing", "telecom", "insurance", "subscription",
     # 변동비
     "food", "snack", "groceries", "transport", "health",
-    "entertainment", "shopping", "etc", "unknown",
-    # 지출 집계 밖
-    "savings", "income", "transfer",
+    "entertainment", "shopping", "sent", "unknown",
+    # 고정비 — 저축
+    "savings",
+    # 수입 (cost_type.INCOME_CATEGORIES)
+    "salary", "allowance", "side_income", "received",
+    # 합계 제외 (cost_type.NON_SPENDING_CATEGORIES)
+    "card_payment", "own_transfer",
 )
 
 _RULES: list[tuple[re.Pattern[str], str]] = [
@@ -29,11 +33,19 @@ _RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"약국|병원|의원|치과|한의원", re.I), "health"),
     (re.compile(r"쿠팡|11번가|G마켓|네이버\s*스마트스토어|마켓컬리|SSG", re.I), "shopping"),
     # W3 통장 룰 추가 (merchant_raw가 '[구분] 적요' 형태로 들어옴)
+    # 카드대금 출금은 카드 명세서와 겹친다 → 합계 제외. (교통카드는 위 transport가 먼저 잡는다.)
+    (re.compile(
+        r"카드대금|카드결제|카드값|(삼성|우리|신한|현대|국민|KB|롯데|하나|BC|비씨|농협|NH|씨티)\s*카드",
+        re.I), "card_payment"),
     (re.compile(r"정기적금|적금|예금", re.I), "savings"),
     (re.compile(r"월세|임대", re.I), "housing"),  # CMS보다 먼저 — [CMS] 월세-임대인 → housing
     (re.compile(r"CMS|보험|손해보험|하나생|화재", re.I), "insurance"),
-    (re.compile(r"월급|급여|수익|수당", re.I), "income"),  # 이체보다 먼저 — [타행이체] 수임월급 → income  # noqa: E501
-    (re.compile(r"이체|송금|입금", re.I), "transfer"),
+    # 이체보다 먼저 — [타행이체] 수임월급 → salary
+    (re.compile(r"월급|급여|상여|수익|수당", re.I), "salary"),
+    (re.compile(r"용돈", re.I), "allowance"),
+    # 방향(받은 돈/보낸 돈)은 금액 부호로 정한다 — cost_type.by_direction.
+    (re.compile(r"입금", re.I), "received"),
+    (re.compile(r"이체|송금", re.I), "sent"),
 ]
 
 

@@ -176,7 +176,7 @@ async def test_dashboard_by_payment_method_matches_summary(test_db_pool):
         await _txn(test_db_pool, email, last4="5102", amount=12000)
         cash = await _txn(test_db_pool, email, source="manual", last4=None, amount=8000)
         await _txn(test_db_pool, email, source="hana_bank_xlsx", last4=None, amount=500000,
-                   category="transfer")  # 이체는 지출이 아니다
+                   category="own_transfer")  # 내 계좌 이체는 지출이 아니다
         await _txn(test_db_pool, email, last4="6247", amount=999, d="2026-04-01")  # 다른 달
         await ac.patch(f"/transactions/{cash}/payment-method", headers=h,
                        json={"payment_method": "cash"})

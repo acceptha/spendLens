@@ -11,7 +11,7 @@ def test_patch_request_accepts_valid_category():
 
 
 def test_patch_request_accepts_new_w3_categories():
-    for cat in ("savings", "insurance", "income", "transfer", "housing"):
+    for cat in ("savings", "insurance", "salary", "sent", "housing"):
         req = TransactionPatchRequest(category=cat)
         assert req.category == cat
 
@@ -22,7 +22,7 @@ def test_patch_request_rejects_invalid_category():
 
 
 def test_builtin_categories_has_16_options():
-    assert len(CATEGORIES) == 16
+    assert len(CATEGORIES) == 20
     assert "unknown" in CATEGORIES
     assert "savings" in CATEGORIES
 

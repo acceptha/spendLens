@@ -30,7 +30,7 @@ async def set_budget(
     user_id: UUID = Depends(current_user_id),  # noqa: B008
 ) -> None:
     async with acquire() as conn:
-        # 총 지출, 삭제하지 않은 기본 카테고리(수입·이체·저축 제외), 본인이 추가한 카테고리.
+        # 총 지출, 삭제하지 않은 기본 지출 카테고리, 본인이 추가한 카테고리.
         allowed = req.category == service.TOTAL or (
             (req.category in service.ALLOWED_CATEGORIES or is_custom_key(req.category))
             and await category_exists(conn, user_id, req.category)

@@ -13,13 +13,13 @@ from zoneinfo import ZoneInfo
 
 import asyncpg
 
-from app.categorization.cost_type import NON_SPENDING_CATEGORIES
+from app.categorization.cost_type import INCOME_CATEGORIES, NON_SPENDING_CATEGORIES
 from app.categorization.rulebook import CATEGORIES
 from app.dashboard.service import SPEND_SQL, month_range, validate_month
 
 TOTAL = "_total"
 ALLOWED_CATEGORIES: tuple[str, ...] = (TOTAL,) + tuple(
-    c for c in CATEGORIES if c not in NON_SPENDING_CATEGORIES and c != "income"
+    c for c in CATEGORIES if c not in NON_SPENDING_CATEGORIES and c not in INCOME_CATEGORIES
 )
 _KST = ZoneInfo("Asia/Seoul")
 _WARN_RATIO = Decimal("0.8")

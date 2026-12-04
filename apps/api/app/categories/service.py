@@ -17,16 +17,16 @@ from uuid import UUID
 
 import asyncpg
 
-from app.categorization.cost_type import VARIABLE
+from app.categorization.cost_type import VARIABLE, fallback_for
 from app.categorization.labels import CATEGORY_LABELS
 from app.categorization.rulebook import CATEGORIES
 
 NAME_MAX_LENGTH = 20
 MAX_PER_USER = 30
 
-# 삭제할 수 없는 기본 카테고리: 미분류는 갈 곳 없는 거래가 모이는 곳이고,
-# 저축·수입·이체는 "지출이 아님"을 구분하는 데 쓴다(지우면 지출 합계에 섞인다).
-UNDELETABLE_BUILTINS: tuple[str, ...] = ("unknown", "savings", "income", "transfer")
+# 삭제할 수 없는 기본 카테고리: 미분류·받은 돈은 갈 곳 없는 지출·수입이 모이는 곳이고,
+# 카드대금·내 계좌 이체는 두 번 집계되는 돈을 합계에서 빼는 데 쓴다.
+UNDELETABLE_BUILTINS: tuple[str, ...] = ("unknown", "received", "card_payment", "own_transfer")
 
 _USAGE_COUNT = (
     "(SELECT count(*) FROM transactions t "
@@ -161,7 +161,7 @@ async def delete_category(conn: asyncpg.Connection, user_id: UUID, key: str) -> 
 
 async def _detach(conn: asyncpg.Connection, user_id: UUID, key: str) -> None:
     """이 카테고리를 거래·예산에서 떼어 낸다. 사용자가 지정한 거래는 자동 분류값으로,
-    자동 분류값이 이 카테고리인 거래는 미분류로 간다."""
+    자동 분류값이 이 카테고리인 거래는 미분류(수입 카테고리였으면 받은 돈)로 간다."""
     await conn.execute(
         "UPDATE transactions SET user_category_override = NULL "
         "WHERE user_id = $1 AND user_category_override = $2",
@@ -169,8 +169,8 @@ async def _detach(conn: asyncpg.Connection, user_id: UUID, key: str) -> None:
     )
     # 자동 분류값(또는 직접 입력하면서 고른 값)은 category 컬럼에 키가 들어 있다.
     await conn.execute(
-        "UPDATE transactions SET category = 'unknown' WHERE user_id = $1 AND category = $2",
-        user_id, key,
+        "UPDATE transactions SET category = $3 WHERE user_id = $1 AND category = $2",
+        user_id, key, fallback_for(key),
     )
     await conn.execute(
         "DELETE FROM budgets WHERE user_id = $1 AND category = $2", user_id, key,
@@ -189,8 +189,8 @@ async def hidden_categories(conn: asyncpg.Connection, user_id: UUID) -> set[str]
 
 
 def without_hidden(category: str, hidden: set[str]) -> str:
-    """자동 분류 결과가 삭제한 카테고리면 미분류로."""
-    return "unknown" if category in hidden else category
+    """자동 분류 결과가 삭제한 카테고리면 미분류(수입 카테고리였으면 받은 돈)로."""
+    return fallback_for(category) if category in hidden else category
 
 
 async def list_builtin(conn: asyncpg.Connection, user_id: UUID) -> list[dict]:

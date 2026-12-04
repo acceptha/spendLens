@@ -53,7 +53,7 @@ async def test_create_income_is_negative_and_defaults_to_income(test_db_pool):
                           json=_body(kind="income", merchant="용돈", amount=50000, category=None))
         assert r.status_code == 201, r.text
         assert float(r.json()["amount"]) == -50000
-        assert r.json()["effective_category"] == "income"
+        assert r.json()["effective_category"] == "allowance"  # 룰북이 알아본 수입 카테고리
         summary = (await ac.get("/dashboard/summary?month=2026-10", headers=h)).json()
         assert float(summary["income_total"]) == 50000
 
@@ -62,7 +62,7 @@ async def test_expense_category_auto_uses_learned_override(test_db_pool):
     async with await _client() as ac:
         h, _ = await _signup(ac)
         first = (await ac.post("/transactions", headers=h,
-                               json=_body(merchant="망원시장", category="etc"))).json()
+                               json=_body(merchant="망원시장", category="shopping"))).json()
         await ac.patch(f"/transactions/{first['id']}", headers=h, json={"category": "groceries"})
         second = await ac.post("/transactions", headers=h,
                                json=_body(merchant="망원시장", category=None))

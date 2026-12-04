@@ -115,7 +115,8 @@ class ManualTransactionRequest(BaseModel):
     txn_date: date
     amount: int = Field(..., ge=1, lt=100_000_000)
     merchant: str
-    # 생략 시: 지출은 업로드와 같은 자동 분류(수정 학습 → 룰북 → LLM), 수입은 income
+    # 생략 시: 지출은 업로드와 같은 자동 분류(수정 학습 → 룰북 → LLM),
+    # 수입은 룰북이 알아본 수입 카테고리 또는 받은 돈(received)
     category: str | None = None
 
     @field_validator("category")

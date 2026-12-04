@@ -20,7 +20,7 @@ async def _signup(ac):
     return {"Authorization": f"Bearer {r.json()['access_token']}"}, email
 
 
-async def _ins(pool, email, d, amount, category="etc", *, canceled=False, override=None):
+async def _ins(pool, email, d, amount, category="shopping", *, canceled=False, override=None):
     async with pool.acquire() as conn:
         u = await conn.fetchrow("SELECT id FROM users WHERE email=$1", email)
         await conn.execute(
@@ -61,9 +61,9 @@ async def test_category_trend_nets_cancels_and_excludes_non_spending(test_db_poo
         await _ins(test_db_pool, email, "2024-05-02", -12000, "shopping", canceled=True)
         await _ins(test_db_pool, email, "2024-05-03", 8000, "food")
         await _ins(test_db_pool, email, "2024-05-03", -8000, "food", canceled=True)  # 전액 취소
-        await _ins(test_db_pool, email, "2024-05-04", 500000, "transfer")
-        await _ins(test_db_pool, email, "2024-05-04", 200000, "savings")
-        await _ins(test_db_pool, email, "2024-05-05", -3000000, "income")
+        await _ins(test_db_pool, email, "2024-05-04", 500000, "own_transfer")
+        await _ins(test_db_pool, email, "2024-05-04", 200000, "card_payment")
+        await _ins(test_db_pool, email, "2024-05-05", -3000000, "salary")
         body = (await ac.get("/dashboard/category-trend", headers=h)).json()
     assert _series(body) == {"shopping": [18000]}
 
@@ -74,7 +74,7 @@ async def test_category_trend_monthly_sum_matches_cashflow_expense(test_db_pool)
         await _ins(test_db_pool, email, "2024-05-01", 30000, "shopping")
         await _ins(test_db_pool, email, "2024-05-02", 4500, "snack")
         await _ins(test_db_pool, email, "2024-06-02", 9000, "snack")
-        await _ins(test_db_pool, email, "2024-06-03", 100000, "transfer")
+        await _ins(test_db_pool, email, "2024-06-03", 100000, "own_transfer")
         trend = (await ac.get("/dashboard/category-trend", headers=h)).json()
         flow = (await ac.get("/dashboard/cashflow-by-month", headers=h)).json()
     sums = [sum(float(c["amounts"][i]) for c in trend["categories"])
@@ -86,7 +86,7 @@ async def test_category_trend_monthly_sum_matches_cashflow_expense(test_db_pool)
 async def test_category_trend_uses_user_override(test_db_pool):
     async with await _client() as ac:
         h, email = await _signup(ac)
-        await _ins(test_db_pool, email, "2024-05-01", 7000, "etc", override="food")
+        await _ins(test_db_pool, email, "2024-05-01", 7000, "shopping", override="food")
         body = (await ac.get("/dashboard/category-trend", headers=h)).json()
     assert _series(body) == {"food": [7000]}
 

@@ -24,11 +24,17 @@ from app.categorization.cost_type import (
 _MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
 # 집계 조건의 단일 출처 — budgets도 이것을 쓴다. {ns}는 NON_SPENDING_CATEGORIES 파라미터 자리.
-# "지출"은 소비 기준: 이체/저축(비소비, 성격 불명)은 제외. 취소 행은 음수로 포함돼 상계된다.
+# 합계 제외 카테고리(카드대금·내 계좌 이체)는 지출·수입 어디에도 넣지 않는다.
+# 취소 행은 음수로 포함돼 지출을 상계한다.
 SPEND_SQL = "(amount > 0 OR is_canceled) AND NOT (effective_category = ANY({ns}::text[]))"
 # 건수는 실제 결제 행만 센다(취소 행 제외).
 PURCHASE_SQL = "amount > 0 AND NOT (effective_category = ANY({ns}::text[]))"
-INCOME_SQL = "amount < 0 AND NOT is_canceled AND effective_category <> 'transfer'"
+# 상수(NON_SPENDING_CATEGORIES)로만 만든다 — 사용자 입력이 들어가지 않는다.
+INCOME_SQL = (
+    "amount < 0 AND NOT is_canceled AND effective_category NOT IN ("
+    + ", ".join(f"'{c}'" for c in NON_SPENDING_CATEGORIES)
+    + ")"
+)
 
 
 def validate_month(s: str) -> None:
@@ -159,7 +165,8 @@ async def by_day(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[di
 
 
 async def by_payment_method(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
-    """결제수단별(카드별·현금·계좌이체) 지출. 기준은 summary와 같다(취소 상계, 이체·저축 제외).
+    """결제수단별(카드별·현금·계좌이체) 지출. 기준은 summary와 같다
+    (취소 상계, 카드대금·내 계좌 이체 제외).
 
     취소가 원거래와 다른 달에 떨어져 합계가 0 이하인 결제수단은 숨긴다(by_category와 같음).
     """
@@ -187,7 +194,7 @@ async def by_payment_method(conn: asyncpg.Connection, user_id: UUID, month: str)
 async def by_cost_type(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
     """고정비·변동비 합계와 그 안의 카테고리별 지출. 항상 [고정비, 변동비] 순서로 둘 다 돌려준다.
 
-    기준은 summary와 같다(취소 상계, 이체·저축 제외) → 두 합계를 더하면 월 지출 총액.
+    기준은 summary와 같다(취소 상계, 카드대금·내 계좌 이체 제외) → 두 합계를 더하면 월 지출 총액.
     합계가 0 이하인 카테고리(다른 달 거래의 취소만 있는 경우)는 합계에는 넣고 목록에서는 숨긴다.
     고정비 여부는 카테고리가 정한다: 기본 카테고리는 FIXED_CATEGORIES, 추가 카테고리는
     user_categories.cost_type.
@@ -262,7 +269,8 @@ async def cashflow_by_month(conn: asyncpg.Connection, user_id: UUID, last_n: int
 
 async def category_trend(conn: asyncpg.Connection, user_id: UUID, last_n: int) -> dict:
     """최근 last_n개월의 카테고리별 월 지출. 창과 집계 기준은 cashflow_by_month와 같다
-    (마지막 거래 월 기준, 취소 상계, 이체·저축 제외) — 달마다 카테고리 합 = 그 달 지출."""
+    (마지막 거래 월 기준, 취소 상계, 카드대금·내 계좌 이체 제외)
+    — 달마다 카테고리 합 = 그 달 지출."""
     if not (1 <= last_n <= 24):
         raise ValueError(f"last_n out of range: {last_n}")
     rows = await conn.fetch(

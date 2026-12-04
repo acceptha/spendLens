@@ -15,9 +15,13 @@ CATEGORY_LABELS: dict[str, str] = {
     "entertainment": "여가",
     "shopping": "쇼핑",
     "savings": "저축",
-    "income": "수입",
-    "transfer": "이체",
-    "etc": "기타",
+    "sent": "보낸 돈",
+    "salary": "월급",
+    "allowance": "용돈",
+    "side_income": "부수입",
+    "received": "받은 돈",
+    "card_payment": "카드대금",
+    "own_transfer": "내 계좌 이체",
     "unknown": "미분류",
 }
 

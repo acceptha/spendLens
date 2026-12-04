@@ -27,7 +27,7 @@ async def _signup(ac):
     return {"Authorization": f"Bearer {r.json()['access_token']}"}, email
 
 
-async def _txn(pool, email, d, amount, category="etc"):
+async def _txn(pool, email, d, amount, category="shopping"):
     async with pool.acquire() as conn:
         uid = await conn.fetchval("SELECT id FROM users WHERE email=$1", email)
         await conn.execute(
@@ -41,8 +41,8 @@ async def _seed(pool, email):
     await _txn(pool, email, "2026-08-06", 55000, "shopping")
     await _txn(pool, email, "2026-09-05", 62000, "snack")
     await _txn(pool, email, "2026-09-06", 10000, "shopping")
-    await _txn(pool, email, "2026-09-07", 500000, "transfer")   # 지출 제외
-    await _txn(pool, email, "2026-09-25", -3000000, "income")
+    await _txn(pool, email, "2026-09-07", 500000, "own_transfer")   # 지출 제외
+    await _txn(pool, email, "2026-09-25", -3000000, "salary")
     await _txn(pool, email, "2026-10-02", 4500, "snack")
 
 

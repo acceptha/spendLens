@@ -26,7 +26,7 @@ class CategoryOut(BaseModel):
 class BuiltinCategoryOut(BaseModel):
     key: str
     hidden: bool      # 사용자가 삭제했다
-    deletable: bool   # 미분류·저축·수입·이체는 삭제할 수 없다
+    deletable: bool   # 미분류·받은 돈·카드대금·내 계좌 이체는 삭제할 수 없다
     count: int        # 이 카테고리인 거래 수
 
 

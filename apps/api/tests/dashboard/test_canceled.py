@@ -25,7 +25,7 @@ async def _signup(ac):
     return {"Authorization": f"Bearer {token}"}, email
 
 
-async def _txn(pool, email, d, amount, *, canceled=False, category="etc", merchant="M"):
+async def _txn(pool, email, d, amount, *, canceled=False, category="shopping", merchant="M"):
     async with pool.acquire() as conn:
         uid = await conn.fetchval("SELECT id FROM users WHERE email=$1", email)
         await conn.execute(

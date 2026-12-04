@@ -30,7 +30,7 @@ async def _signup(ac):
     return {"Authorization": f"Bearer {r.json()['access_token']}"}, email
 
 
-async def _txn(pool, email, d, amount, category="etc", override=None):
+async def _txn(pool, email, d, amount, category="shopping", override=None):
     async with pool.acquire() as conn:
         uid = await conn.fetchval("SELECT id FROM users WHERE email=$1", email)
         await conn.execute(
@@ -55,7 +55,7 @@ async def test_set_and_status_with_projection_and_levels(test_db_pool, today):
         h, email = await _signup(ac)
         await _txn(test_db_pool, email, "2026-10-05", 62000, "snack")
         await _txn(test_db_pool, email, "2026-10-06", 10000, "shopping")
-        await _txn(test_db_pool, email, "2026-10-07", 500000, "transfer")  # 지출 제외
+        await _txn(test_db_pool, email, "2026-10-07", 500000, "own_transfer")  # 지출 제외
         for cat, amt in (("_total", 300000), ("snack", 50000), ("shopping", 100000)):
             assert (await ac.put("/budgets", headers=h,
                                  json={"category": cat, "amount": amt})).status_code == 204
@@ -78,10 +78,10 @@ async def test_set_and_status_with_projection_and_levels(test_db_pool, today):
 async def test_spent_matches_dashboard_rules(test_db_pool, today):
     async with await _client() as ac:
         h, email = await _signup(ac)
-        await _txn(test_db_pool, email, "2026-10-01", 30000, "etc", override="snack")
-        await _txn(test_db_pool, email, "2026-10-02", 20000, "transfer", override="shopping")
-        await _txn(test_db_pool, email, "2026-10-03", 40000, "savings")
-        await _txn(test_db_pool, email, "2026-10-04", -100000, "income")
+        await _txn(test_db_pool, email, "2026-10-01", 30000, "shopping", override="snack")
+        await _txn(test_db_pool, email, "2026-10-02", 20000, "own_transfer", override="shopping")
+        await _txn(test_db_pool, email, "2026-10-03", 40000, "card_payment")
+        await _txn(test_db_pool, email, "2026-10-04", -100000, "salary")
         await ac.put("/budgets", headers=h, json={"category": "_total", "amount": 100000})
         await ac.put("/budgets", headers=h, json={"category": "snack", "amount": 100000})
 
@@ -130,7 +130,7 @@ async def test_users_are_isolated(test_db_pool, today):
         assert (await ac.get("/budgets/status?month=2026-10", headers=h2)).json()["items"] == []
 
 
-@pytest.mark.parametrize("category", ["income", "transfer", "savings", "nope"])
+@pytest.mark.parametrize("category", ["income", "own_transfer", "card_payment", "nope"])
 async def test_invalid_category_400(test_db_pool, today, category):
     async with await _client() as ac:
         h, _ = await _signup(ac)

@@ -61,8 +61,8 @@ async def test_by_cost_type_matches_summary_total(test_db_pool):
         h, email = await _signup(ac)
         async with test_db_pool.acquire() as conn:
             await _ins(conn, email, amount=20000, category="subscription")
-            await _ins(conn, email, amount=50000, category="transfer")            # 제외
-            await _ins(conn, email, amount=70000, category="transfer", override="housing")
+            await _ins(conn, email, amount=50000, category="own_transfer")            # 제외
+            await _ins(conn, email, amount=70000, category="own_transfer", override="housing")
             await _ins(conn, email, amount=12000, category="shopping")
             await _ins(conn, email, amount=-12000, category="shopping", canceled=True)
             await _ins(conn, email, amount=-5000, category="food", canceled=True)  # 원거래: 전월

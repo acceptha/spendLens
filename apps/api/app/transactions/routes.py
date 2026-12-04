@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from app.auth.deps import current_user_id
 from app.categories.service import category_exists, hidden_categories, without_hidden
+from app.categorization import rulebook
+from app.categorization.cost_type import INCOME_CATEGORIES, RECEIVED, by_direction
 from app.categorization.merchant import normalize_merchant
 from app.categorization.service import classify as classify_category
 from app.categorization.service import learned_categories
@@ -132,9 +134,11 @@ async def upload(
         pending, await asyncio.gather(*(_classify(m) for m in pending)), strict=True
     ))
     for tx in result.transactions:
-        # 사용자가 삭제한 기본 카테고리로 분류되면 미분류로 둔다.
+        # 사용자가 고쳐 둔 분류가 먼저. 자동 분류는 이체의 방향(받은 돈/보낸 돈)을 금액으로 정한다.
+        # 사용자가 삭제한 기본 카테고리로 분류되면 미분류(수입이면 받은 돈)로 둔다.
         tx.category = without_hidden(
-            learned.get(normalize_merchant(tx.merchant_raw)) or classified[tx.merchant_raw],
+            learned.get(normalize_merchant(tx.merchant_raw))
+            or by_direction(classified[tx.merchant_raw], tx.amount),
             hidden,
         )
 
@@ -309,14 +313,20 @@ async def create_transaction(
                 raise HTTPException(status_code=400, detail="INVALID_CATEGORY")
         category = req.category
     elif req.kind == "income":
-        category = "income"
+        # 수입은 룰북이 수입 카테고리(월급·용돈)로 알아보면 그것, 아니면 받은 돈.
+        matched = rulebook.match(req.merchant)
+        async with acquire() as conn:
+            hidden = await hidden_categories(conn, user_id)
+        category = without_hidden(
+            matched if matched in INCOME_CATEGORIES else RECEIVED, hidden,
+        )
     else:
         async with acquire() as conn:
             learned = await learned_categories(conn, user_id)
             hidden = await hidden_categories(conn, user_id)
         category = without_hidden(
             learned.get(normalize_merchant(req.merchant))
-            or await classify_category(req.merchant),
+            or by_direction(await classify_category(req.merchant), req.amount),
             hidden,
         )
 
