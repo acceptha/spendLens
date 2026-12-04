@@ -4,7 +4,7 @@ import { CATEGORY_COLORS, categoryColor, categoryDotClass } from "./categoryColo
 
 // tailwind.config.js safelist에 있는 색 — 여기 없는 이름을 쓰면 동적 클래스가 빌드에서 빠진다.
 const SAFELISTED = [
-  "slate", "gray", "zinc", "red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal",
+  "slate", "gray", "zinc", "stone", "red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal",
   "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose",
 ];
 const CUSTOM = Array.from({ length: 12 }, (_, i) => ({
@@ -28,8 +28,8 @@ describe("category colors", () => {
   });
 
   it("keeps a category's color the same regardless of what else is shown", () => {
-    expect(categoryColor("coffee")).toBe(categoryColor("coffee", CUSTOM));
-    expect(categoryDotClass("coffee")).toBe("bg-amber-500");
+    expect(categoryColor("snack")).toBe(categoryColor("snack", CUSTOM));
+    expect(categoryDotClass("snack")).toBe("bg-amber-500");
   });
 
   it("assigns custom categories by the order they were added, starting with an unused color", () => {

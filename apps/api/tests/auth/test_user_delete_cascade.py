@@ -14,7 +14,7 @@ async def test_deleting_user_removes_all_their_data(test_db_pool):
         )
         await conn.execute(
             "INSERT INTO transactions (user_id, source_type, txn_date, amount, merchant_raw, "
-            "category, dedup_hash, raw_row) VALUES ($1,'test',$2,1000,'M','etc',$3,'{}'::jsonb)",
+            "category, dedup_hash, raw_row) VALUES ($1,'test',$2,1000,'M','food',$3,'{}'::jsonb)",
             uid, datetime.date(2026, 9, 1), str(uuid4()))
         # 트리거가 지우지 않도록 거래 삽입 뒤에 캐시 생성
         await conn.execute(

@@ -6,6 +6,9 @@ const { createMock, methodsMock } = vi.hoisted(() => ({ createMock: vi.fn(), met
 vi.mock("../lib/api", () => ({
   createTransaction: createMock, fetchPaymentMethods: methodsMock, api: {},
   fetchCategories: vi.fn().mockResolvedValue([{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }]),
+  fetchBuiltinCategories: vi.fn().mockResolvedValue([
+    { key: "shopping", hidden: true, deletable: true, count: 0 },
+  ]),
 }));
 vi.mock("../lib/month", () => ({ todayKST: () => "2026-10-20", currentMonthKST: () => "2026-10" }));
 
@@ -43,10 +46,10 @@ describe("ManualEntryForm", () => {
     fireEvent.change(screen.getByLabelText("날짜"), { target: { value: "2026-10-01" } });
     fireEvent.change(screen.getByLabelText("금액"), { target: { value: "50000" } });
     fireEvent.change(screen.getByLabelText("내용"), { target: { value: "용돈" } });
-    fireEvent.change(screen.getByLabelText("카테고리"), { target: { value: "etc" } });
+    fireEvent.change(screen.getByLabelText("카테고리"), { target: { value: "allowance" } });
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     await waitFor(() => expect(createMock).toHaveBeenCalledWith({
-      kind: "income", txn_date: "2026-10-01", amount: 50000, merchant: "용돈", category: "etc",
+      kind: "income", txn_date: "2026-10-01", amount: 50000, merchant: "용돈", category: "allowance",
       payment_method: "cash",
     }));
   });
@@ -85,6 +88,8 @@ describe("ManualEntryForm", () => {
   it("offers my custom categories and submits the chosen one", async () => {
     open();
     await screen.findByRole("option", { name: "반려동물" });
+    // 삭제한 기본 카테고리는 고를 수 없다.
+    await waitFor(() => expect(screen.queryByRole("option", { name: "쇼핑" })).toBeNull());
     fireEvent.change(screen.getByLabelText("금액"), { target: { value: "30000" } });
     fireEvent.change(screen.getByLabelText("내용"), { target: { value: "사료" } });
     fireEvent.change(screen.getByLabelText("카테고리"), { target: { value: "custom:aaaaaaaaaaaa" } });

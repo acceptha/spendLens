@@ -9,10 +9,10 @@ function makeTxn(overrides: Partial<Txn>): Txn {
     txn_time: null,
     amount: "9500.00",
     merchant_raw: "스타벅스 강남대로점",
-    category: "coffee",
-    auto_category: "coffee",
+    category: "snack",
+    auto_category: "snack",
     user_category_override: null,
-    effective_category: "coffee",
+    effective_category: "snack",
     ...overrides,
   };
 }
@@ -28,7 +28,7 @@ describe("TransactionList", () => {
     render(<TransactionList items={items} />);
     expect(screen.getByText(/스타벅스/)).toBeInTheDocument();
     expect(screen.getAllByText(/9,500원/)).toHaveLength(2); // 월 헤더 합 + 행
-    expect(screen.getByText(/\[커피\]/)).toBeInTheDocument();  // no onCategoryChange → 텍스트 칩
+    expect(screen.getByText(/\[간식\]/)).toBeInTheDocument();  // no onCategoryChange → 텍스트 칩
   });
 
   it("shows canceled badge in Korean", () => {
@@ -113,15 +113,16 @@ describe("TransactionList", () => {
         items={[
           makeTxn({ id: "a", amount: "20000" }),
           makeTxn({ id: "b", amount: "-5000", is_canceled: true, merchant_raw: "부분취소" }),
-          makeTxn({ id: "c", amount: "100000", merchant_raw: "적금", effective_category: "savings" }),
-          makeTxn({ id: "d", amount: "-70000", merchant_raw: "받은이체", effective_category: "transfer" }),
-          makeTxn({ id: "e", amount: "-3000000", merchant_raw: "월급", effective_category: "income" }),
+          makeTxn({ id: "c", amount: "100000", merchant_raw: "카드대금", effective_category: "card_payment" }),
+          makeTxn({ id: "d", amount: "-70000", merchant_raw: "내 계좌", effective_category: "own_transfer" }),
+          makeTxn({ id: "e", amount: "-3000000", merchant_raw: "월급", effective_category: "salary" }),
         ]}
       />,
     );
     const month = screen.getByRole("region", { name: "2026년 4월" });
     expect(within(month).getByText("지출 15,000원")).toBeInTheDocument();
-    expect(within(month).getByText("수입 +3,000,000원")).toBeInTheDocument(); // 이체 제외
+    expect(within(month).getByText("수입 +3,000,000원")).toBeInTheDocument(); // 내 계좌 이체 제외
+    expect(within(month).getByText("합계 +2,985,000원")).toBeInTheDocument();
     expect(within(month).getByText("+3,000,000원")).toBeInTheDocument(); // 월급 행
     expect(within(month).getByText("-5,000원")).toBeInTheDocument();
     expect(within(month).getByText("+70,000원")).toBeInTheDocument();
@@ -175,5 +176,23 @@ describe("TransactionList", () => {
       <TransactionList items={items} customCategories={custom} onCategoryChange={() => {}} />,
     );
     expect(screen.getByRole("button", { name: "카테고리: 반려동물" })).toBeInTheDocument();
+  });
+
+  it("labels each spending transaction as fixed or variable cost by its category", () => {
+    const gym = { key: "custom:aaaaaaaaaaaa", name: "헬스장", cost_type: "fixed" as const };
+    const row = (id: string, category: string) =>
+      makeTxn({ id, category, auto_category: category, effective_category: category });
+    render(
+      <TransactionList
+        customCategories={[gym]}
+        items={[row("a", "snack"), row("b", "telecom"), row("c", gym.key), row("d", "salary")]}
+      />,
+    );
+    const cells = screen.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
+    expect(cells[0]).toContain("변동비");
+    expect(cells[1]).toContain("고정비");
+    expect(cells[2]).toContain("고정비");   // 추가 카테고리는 사용자가 고른 값
+    expect(cells[3]).not.toMatch(/고정비|변동비/);
+    expect(cells[3]).toContain("수입");   // 수입은 지출이 아니다
   });
 });

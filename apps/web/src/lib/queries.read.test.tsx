@@ -14,12 +14,11 @@ vi.mock("./api", () => ({
   fetchSummary: fetchSummaryMock,
   fetchByCategory: vi.fn(),
   fetchCashflowByMonth: vi.fn(),
-  fetchByEssential: vi.fn(),
+  fetchByCostType: vi.fn(),
   fetchTopMerchants: vi.fn(),
   fetchInsight: vi.fn(),
   generateInsight: vi.fn(),
   patchCategory: vi.fn(),
-  patchEssential: vi.fn(),
   api: { post: vi.fn() },
 }));
 

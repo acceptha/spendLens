@@ -144,7 +144,7 @@ async def test_search_treats_like_wildcards_literally(test_db_pool):
                 await conn.execute(
                     "INSERT INTO transactions (user_id, source_type, txn_date, amount, "
                     "merchant_raw, category, dedup_hash, raw_row) "
-                    "VALUES ($1,'test','2026-04-01',1000,$2,'etc',$3,'{}'::jsonb)",
+                    "VALUES ($1,'test','2026-04-01',1000,$2,'shopping',$3,'{}'::jsonb)",
                     uid, name, f"like-{i}",
                 )
         pct = (await ac.get("/transactions", headers=h, params={"search": "50%"})).json()

@@ -4,12 +4,10 @@ import { isCustomCategory, type CustomCategory } from "./categories";
 // 값은 Tailwind 팔레트 이름(데이터 표현 색, CLAUDE.md §10의 예외)이고 Tremor 차트의 colors에도 그대로 넣는다.
 // tailwind.config.js의 safelist에 있는 색만 쓴다(동적 클래스가 purge되지 않게).
 // 한 화면에 자주 같이 나오는 것끼리(식비 계열 등)는 색상환에서 떨어뜨렸고,
-// 지출이 아닌 것(이체·기타·미분류)은 회색 계열.
+// 합계에서 빠지는 것(카드대금·내 계좌 이체)과 미분류·받은 돈은 회색 계열.
 export const CATEGORY_COLORS: Record<string, string> = {
-  coffee: "amber",
-  lunch: "sky",
-  dinner: "violet",
-  snack_late: "rose",
+  food: "sky",
+  snack: "amber",
   groceries: "lime",
   transport: "teal",
   telecom: "indigo",
@@ -17,13 +15,16 @@ export const CATEGORY_COLORS: Record<string, string> = {
   entertainment: "pink",
   health: "red",
   shopping: "orange",
-  utilities: "cyan",
   housing: "blue",
   insurance: "emerald",
   savings: "yellow",
-  income: "green",
-  transfer: "gray",
-  etc: "slate",
+  sent: "rose",
+  salary: "green",
+  allowance: "cyan",
+  side_income: "violet",
+  received: "slate",
+  card_payment: "gray",
+  own_transfer: "stone",
   unknown: "zinc",
 };
 

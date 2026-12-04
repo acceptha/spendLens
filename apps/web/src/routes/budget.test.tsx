@@ -13,6 +13,7 @@ vi.mock("../lib/api", () => ({
   fetchBudgetStatus: fetchBudgetStatusMock,
   putBudget: putBudgetMock,
   fetchCategories: fetchCategoriesMock,
+  fetchBuiltinCategories: vi.fn().mockResolvedValue([]),
   api: { post: vi.fn() },
 }));
 vi.mock("../lib/month", () => ({ currentMonthKST: () => "2026-10" }));
@@ -23,7 +24,7 @@ const status = (o: Partial<BudgetStatus>): BudgetStatus => ({
   month: "2026-10", is_current: true, days_elapsed: 20, days_in_month: 31, items: [], ...o,
 });
 const coffee = {
-  category: "coffee", budget: "50000", spent: "62000", ratio: 1.24,
+  category: "snack", budget: "50000", spent: "62000", ratio: 1.24,
   projected: "96100", level: "over" as const,
 };
 
@@ -52,22 +53,22 @@ describe("BudgetPage", () => {
   it("edits a category budget and clears it with an empty value", async () => {
     fetchBudgetStatusMock.mockResolvedValue(status({ items: [coffee] }));
     setup();
-    fireEvent.click(await screen.findByRole("button", { name: "편집: 커피" }));
-    const input = screen.getByLabelText("커피 예산");
+    fireEvent.click(await screen.findByRole("button", { name: "편집: 간식" }));
+    const input = screen.getByLabelText("간식 예산");
     fireEvent.change(input, { target: { value: "70000" } });
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
-    await waitFor(() => expect(putBudgetMock).toHaveBeenCalledWith("coffee", 70000));
+    await waitFor(() => expect(putBudgetMock).toHaveBeenCalledWith("snack", 70000));
 
-    fireEvent.click(await screen.findByRole("button", { name: "편집: 커피" }));
-    fireEvent.change(screen.getByLabelText("커피 예산"), { target: { value: "" } });
+    fireEvent.click(await screen.findByRole("button", { name: "편집: 간식" }));
+    fireEvent.change(screen.getByLabelText("간식 예산"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
-    await waitFor(() => expect(putBudgetMock).toHaveBeenLastCalledWith("coffee", null));
+    await waitFor(() => expect(putBudgetMock).toHaveBeenLastCalledWith("snack", null));
   });
 
   it("adds a budget for a category without one", async () => {
     fetchBudgetStatusMock.mockResolvedValue(status({ items: [coffee] }));
     setup();
-    await screen.findByText("커피");
+    await screen.findByText("간식");
     fireEvent.change(screen.getByLabelText("예산 추가 카테고리"), { target: { value: "shopping" } });
     fireEvent.change(screen.getByLabelText("예산 추가 금액"), { target: { value: "300000" } });
     fireEvent.click(screen.getByRole("button", { name: "추가" }));

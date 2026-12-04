@@ -7,9 +7,9 @@ import type { ReactNode } from "react";
 const { generateInsightMock } = vi.hoisted(() => ({ generateInsightMock: vi.fn() }));
 vi.mock("./api", () => ({
   fetchTransactions: vi.fn(), fetchMonths: vi.fn(), fetchSummary: vi.fn(),
-  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByEssential: vi.fn(),
+  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByCostType: vi.fn(),
   fetchTopMerchants: vi.fn(), fetchInsight: vi.fn(), generateInsight: generateInsightMock,
-  patchCategory: vi.fn(), patchEssential: vi.fn(), api: { post: vi.fn() },
+  patchCategory: vi.fn(), api: { post: vi.fn() },
 }));
 
 import { useGenerateInsight, qk } from "./queries";

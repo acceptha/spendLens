@@ -23,15 +23,15 @@ const full: MonthlyReport = {
   },
   top_categories: [
     { category: "housing", amount: "800000", share: 0.6238 },
-    { category: "coffee", amount: "62000", share: 0.0483 },
+    { category: "snack", amount: "62000", share: 0.0483 },
   ],
   category_changes: {
-    increased: [{ category: "coffee", amount: "62000", prev_amount: "30000", diff: "32000" }],
-    decreased: [{ category: "dinner", amount: "0", prev_amount: "45000", diff: "-45000" }],
+    increased: [{ category: "snack", amount: "62000", prev_amount: "30000", diff: "32000" }],
+    decreased: [{ category: "food", amount: "0", prev_amount: "45000", diff: "-45000" }],
   },
   budget: {
     total: 5, kept: 3, over: 2,
-    items: [{ category: "coffee", budget: "50000", spent: "62000", ratio: 1.24, projected: null, level: "over" }],
+    items: [{ category: "snack", budget: "50000", spent: "62000", ratio: 1.24, projected: null, level: "over" }],
   },
   insight: { summary: "이번 달 지출 ₩1,282,530.", highlights: [], generated_at: "2026-10-20T00:00:00Z" },
 };
@@ -54,8 +54,8 @@ describe("ReportPage", () => {
     expect(screen.getByText("전월 대비 +17%")).toBeInTheDocument();
     expect(screen.getByText("저축률 63%")).toBeInTheDocument();
     expect(screen.getByText("5개 중 3개 지켰어요")).toBeInTheDocument();
-    expect(screen.getByText("커피 +₩32,000")).toBeInTheDocument();
-    expect(screen.getByText("저녁 -₩45,000")).toBeInTheDocument();
+    expect(screen.getByText("간식 +₩32,000")).toBeInTheDocument();
+    expect(screen.getByText("식비 -₩45,000")).toBeInTheDocument();
     expect(screen.getByText("주거")).toBeInTheDocument();
     expect(screen.getByText("₩800,000 · 62%")).toBeInTheDocument();
     expect(screen.getByText("이번 달 지출 ₩1,282,530.")).toBeInTheDocument();
@@ -104,6 +104,6 @@ describe("ReportPage", () => {
     });
     setup();
     expect(await screen.findByText("비교할 전월 기록이 없어요")).toBeInTheDocument();
-    expect(screen.queryByText("커피 +₩32,000")).toBeNull();
+    expect(screen.queryByText("간식 +₩32,000")).toBeNull();
   });
 });

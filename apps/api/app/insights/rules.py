@@ -6,7 +6,7 @@ highlight type은 llm._ALLOWED_TYPES와 동일(top_growth / anomaly / saving_tip
 """
 from decimal import Decimal
 
-from app.categorization.essential import ESSENTIAL_DEFAULTS
+from app.categorization.cost_type import VARIABLE
 from app.categorization.labels import category_label
 
 
@@ -68,14 +68,18 @@ def build_insight(aggregates: dict) -> dict:
             "detail": f"{_won(m['amount'])} ({m['count']}건)",
         })
 
-    # saving_tip — 비필수 카테고리 중 최대
-    non_essential = [c for c in cats if not ESSENTIAL_DEFAULTS.get(c["category"], False)]
-    if non_essential:
-        s = non_essential[0]
+    # saving_tip — 변동비 카테고리 중 최대 (고정비는 당장 줄이기 어렵다)
+    variable = next(
+        (b["categories"] for b in aggregates.get("by_cost_type") or []
+         if b["cost_type"] == VARIABLE),
+        [],
+    )
+    if variable:
+        s = max(variable, key=lambda c: _dec(c["amount"]))
         highlights.append({
             "type": "saving_tip",
             "title": f"절약 포인트: {label(s['category'])}",
-            "detail": f"비필수 지출 중 가장 큼 — {_won(s['amount'])}. 줄이면 저축 여력이 늘어요.",
+            "detail": f"변동비 중 가장 큼 — {_won(s['amount'])}. 줄이면 저축 여력이 늘어요.",
         })
 
     return {"summary": summary_text, "highlights": highlights[:3]}

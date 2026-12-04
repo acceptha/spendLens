@@ -6,7 +6,7 @@ from app.categorization.service import classify
 
 async def test_rulebook_hit_returns_without_cache_or_llm():
     result = await classify("스타벅스 강남점")
-    assert result == "coffee"
+    assert result == "snack"
 
 
 async def test_rulebook_miss_cache_hit_returns_cached():

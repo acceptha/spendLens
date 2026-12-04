@@ -5,7 +5,7 @@
     "amount": "9500.00",
     "merchant_raw": "김밥천국 역삼점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -16,7 +16,7 @@
     "amount": "4900.00",
     "merchant_raw": "이디야커피 선릉점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "사무실 커피머신 활용 가능 — 대체 가능"
@@ -27,7 +27,7 @@
     "amount": "11000.00",
     "merchant_raw": "본죽 강남역점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -38,7 +38,7 @@
     "amount": "5500.00",
     "merchant_raw": "스타벅스 강남대로점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "카페 음료 — 사무실 커피로 대체 가능"
@@ -49,7 +49,7 @@
     "amount": "10500.00",
     "merchant_raw": "한솥도시락 선릉점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -60,7 +60,7 @@
     "amount": "19000.00",
     "merchant_raw": "굽네치킨 강남점",
     "card_last4": "5678",
-    "category": "snack_late",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "야식 — 영양 대비 비용 높음, 절감 가능"
@@ -71,7 +71,7 @@
     "amount": "9000.00",
     "merchant_raw": "백다방 서초점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -82,7 +82,7 @@
     "amount": "4500.00",
     "merchant_raw": "컴포즈커피 역삼점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "오후 커피 — 대체 음료로 절감 가능"
@@ -104,7 +104,7 @@
     "amount": "12000.00",
     "merchant_raw": "마라통 신논현점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -115,7 +115,7 @@
     "amount": "6000.00",
     "merchant_raw": "투썸플레이스 신논현점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "카페 음료 — 저가 커피로 대체 가능"
@@ -159,7 +159,7 @@
     "amount": "13500.00",
     "merchant_raw": "죽이야기 선릉점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 주말 외식 1인 식사"
@@ -170,7 +170,7 @@
     "amount": "9500.00",
     "merchant_raw": "김밥천국 역삼점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -181,7 +181,7 @@
     "amount": "5000.00",
     "merchant_raw": "메가MGC커피 강남점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "출근 커피 — 집에서 준비 가능"
@@ -192,7 +192,7 @@
     "amount": "45000.00",
     "merchant_raw": "도쿄식당 신사역점",
     "card_last4": "5678",
-    "category": "dinner",
+    "category": "food",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "회식 — 팀 회식, 1/N 부담"
@@ -203,7 +203,7 @@
     "amount": "11500.00",
     "merchant_raw": "한솥도시락 선릉점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -214,7 +214,7 @@
     "amount": "10000.00",
     "merchant_raw": "빽다방 강남점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -225,7 +225,7 @@
     "amount": "4800.00",
     "merchant_raw": "이디야커피 선릉점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "오후 커피 — 절감 가능"
@@ -236,7 +236,7 @@
     "amount": "22000.00",
     "merchant_raw": "교촌치킨 강남점",
     "card_last4": "5678",
-    "category": "snack_late",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "야식 — 야간 배달 비용, 절감 가능"
@@ -269,7 +269,7 @@
     "amount": "14000.00",
     "merchant_raw": "마라통 신논현점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -280,7 +280,7 @@
     "amount": "6500.00",
     "merchant_raw": "스타벅스 강남대로점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "카페 아메리카노 — 사무실 커피로 대체 가능"
@@ -291,7 +291,7 @@
     "amount": "35000.00",
     "merchant_raw": "모임의민족 강남",
     "card_last4": "5678",
-    "category": "dinner",
+    "category": "food",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "지인 모임 식사 — 선택적 지출"
@@ -302,7 +302,7 @@
     "amount": "10500.00",
     "merchant_raw": "본죽 강남역점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -313,7 +313,7 @@
     "amount": "4500.00",
     "merchant_raw": "컴포즈커피 역삼점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "아침 커피 — 대체 음료로 절감 가능"
@@ -335,7 +335,7 @@
     "amount": "9500.00",
     "merchant_raw": "김밥천국 역삼점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -346,7 +346,7 @@
     "amount": "11000.00",
     "merchant_raw": "한솥도시락 선릉점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -357,7 +357,7 @@
     "amount": "5200.00",
     "merchant_raw": "투썸플레이스 신논현점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "오후 케이크 세트 — 절감 가능"
@@ -368,7 +368,7 @@
     "amount": "28000.00",
     "merchant_raw": "BBQ 이태원점",
     "card_last4": "5678",
-    "category": "snack_late",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "저녁 치킨 — 배달 비용 포함, 절감 가능"
@@ -390,7 +390,7 @@
     "amount": "13000.00",
     "merchant_raw": "마라통 신논현점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -401,7 +401,7 @@
     "amount": "5500.00",
     "merchant_raw": "메가MGC커피 강남점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "출근 커피 — 집에서 준비 가능"
@@ -412,7 +412,7 @@
     "amount": "65000.00",
     "merchant_raw": "강남 회식집 서초점",
     "card_last4": "5678",
-    "category": "dinner",
+    "category": "food",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "팀 회식 — 불가피하나 빈도 줄일 수 있음"
@@ -423,7 +423,7 @@
     "amount": "9000.00",
     "merchant_raw": "백다방 서초점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -434,7 +434,7 @@
     "amount": "4900.00",
     "merchant_raw": "이디야커피 선릉점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "오후 커피 — 사무실 커피로 대체 가능"
@@ -445,7 +445,7 @@
     "amount": "11500.00",
     "merchant_raw": "본죽 강남역점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"
@@ -456,7 +456,7 @@
     "amount": "6000.00",
     "merchant_raw": "스타벅스 강남대로점",
     "card_last4": "5678",
-    "category": "coffee",
+    "category": "snack",
     "is_canceled": false,
     "essential": false,
     "essential_reason": "아침 커피 — 사무실 커피로 대체 가능"
@@ -467,7 +467,7 @@
     "amount": "14000.00",
     "merchant_raw": "죽이야기 역삼점",
     "card_last4": "5678",
-    "category": "lunch",
+    "category": "food",
     "is_canceled": false,
     "essential": true,
     "essential_reason": "점심 — 출근일 1인 식사"

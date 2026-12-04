@@ -17,7 +17,7 @@ async def user_id(test_db_pool):
 async def _insert_txn(conn, user_id, d="2026-05-03", amount=1000):
     return await conn.fetchval(
         "INSERT INTO transactions (user_id, source_type, txn_date, amount, merchant_raw, "
-        "category, dedup_hash, raw_row) VALUES ($1,'test',$2,$3,'M','etc',$4,'{}'::jsonb) "
+        "category, dedup_hash, raw_row) VALUES ($1,'test',$2,$3,'M','shopping',$4,'{}'::jsonb) "
         "RETURNING id",
         user_id, datetime.date.fromisoformat(d), amount, str(uuid4()),
     )
@@ -58,17 +58,7 @@ async def test_category_override_invalidates(test_db_pool, user_id):
         txn = await _insert_txn(conn, user_id)
         await _cache(conn, user_id, "2026-05")
         await conn.execute(
-            "UPDATE transactions SET user_category_override = 'coffee' WHERE id = $1", txn
-        )
-        assert await _cached_months(conn, user_id) == []
-
-
-async def test_essential_override_invalidates(test_db_pool, user_id):
-    async with test_db_pool.acquire() as conn:
-        txn = await _insert_txn(conn, user_id)
-        await _cache(conn, user_id, "2026-05")
-        await conn.execute(
-            "UPDATE transactions SET essential_override = true WHERE id = $1", txn
+            "UPDATE transactions SET user_category_override = 'snack' WHERE id = $1", txn
         )
         assert await _cached_months(conn, user_id) == []
 

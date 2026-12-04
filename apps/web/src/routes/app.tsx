@@ -11,6 +11,7 @@ import { FilterBar } from "../components/FilterBar";
 import { ManualEntryForm } from "../components/ManualEntryForm";
 import { CategoryManager } from "../components/CategoryManager";
 import { SameMerchantBanner, type SameMerchantOffer } from "../components/SameMerchantBanner";
+import type { CostType } from "../lib/categories";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { paymentLabel, paymentOptions } from "../lib/paymentMethods";
 import { uploadErrorMessage, uploadSuccessMessage } from "../lib/uploadMessages";
@@ -19,12 +20,13 @@ import {
   useTransactions,
   useUploadStatement,
   useCategoryOverride,
-  useEssentialOverride,
   useDeleteTransaction,
   useApplyToMerchant,
   usePaymentMethods,
   usePaymentMethodOverride,
   useCustomCategories,
+  useBuiltinCategories,
+  useCreateCategory,
 } from "../lib/queries";
 
 export function AppPage() {
@@ -59,12 +61,13 @@ export function AppPage() {
   });
   const upload = useUploadStatement();
   const categoryOverride = useCategoryOverride();
-  const essentialOverride = useEssentialOverride();
+  const createCategory = useCreateCategory();
   const deleteTxn = useDeleteTransaction();
   const applyToMerchant = useApplyToMerchant();
   const paymentOverride = usePaymentMethodOverride();
   const paymentMethodsQ = usePaymentMethods();
   const customCategories = useCustomCategories();
+  const { hidden: hiddenCategories } = useBuiltinCategories();
   // 결제수단: 이름 맵, 칩에서 고를 수 있는 값, 필터에 보일 값(실제로 쓰인 것만).
   const payment = useMemo(() => {
     const rows = paymentMethodsQ.data ?? [];
@@ -100,6 +103,12 @@ export function AppPage() {
           : null);
       },
     });
+  }
+
+  /** 칩에서 새 카테고리를 만들고 그 거래에 바로 지정. 만들기가 실패하면 칩이 이유를 보여준다. */
+  async function createAndAssignCategory(id: string, name: string, costType: CostType) {
+    const created = await createCategory.mutateAsync({ name, costType });
+    changeCategory(id, created.key);
   }
 
   function applyOffer() {
@@ -143,6 +152,7 @@ export function AppPage() {
         setPaymentMethod={setPaymentMethod}
         paymentOptions={payment.filterOptions}
         customCategories={customCategories.list}
+        hiddenCategories={hiddenCategories}
         onManageCategories={() => setManagingCategories(true)}
         leading={
           <Button
@@ -185,9 +195,9 @@ export function AppPage() {
               items={txns}
               truncated={hasMore}
               customCategories={customCategories.list}
+              hiddenCategories={hiddenCategories}
               onCategoryChange={changeCategory}
-              onEssentialChange={(id, override) =>
-                essentialOverride.mutate({ id, essentialOverride: override })}
+              onCategoryCreate={createAndAssignCategory}
               onDelete={(id) => deleteTxn.mutate(id)}
               payment={{
                 options: payment.options,

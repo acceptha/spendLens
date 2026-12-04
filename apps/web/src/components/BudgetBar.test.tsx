@@ -4,14 +4,14 @@ import { BudgetBar } from "./BudgetBar";
 import type { BudgetItem } from "../lib/api";
 
 const item = (o: Partial<BudgetItem>): BudgetItem => ({
-  category: "coffee", budget: "50000", spent: "20000", ratio: 0.4,
+  category: "snack", budget: "50000", spent: "20000", ratio: 0.4,
   projected: null, level: "ok", ...o,
 });
 
 describe("BudgetBar", () => {
   it("shows label, amounts and percent", () => {
     render(<BudgetBar item={item({})} />);
-    expect(screen.getByText("커피")).toBeInTheDocument();
+    expect(screen.getByText("간식")).toBeInTheDocument();
     expect(screen.getByText("₩20,000 / ₩50,000")).toBeInTheDocument();
     expect(screen.getByText("40%")).toBeInTheDocument();
   });
