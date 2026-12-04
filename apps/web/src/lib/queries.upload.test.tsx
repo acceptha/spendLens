@@ -7,9 +7,9 @@ import type { ReactNode } from "react";
 const { postMock } = vi.hoisted(() => ({ postMock: vi.fn() }));
 vi.mock("./api", () => ({
   fetchTransactions: vi.fn(), fetchMonths: vi.fn(), fetchSummary: vi.fn(),
-  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByEssential: vi.fn(),
+  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByCostType: vi.fn(),
   fetchTopMerchants: vi.fn(), fetchInsight: vi.fn(), generateInsight: vi.fn(),
-  patchCategory: vi.fn(), patchEssential: vi.fn(), api: { post: postMock },
+  patchCategory: vi.fn(), api: { post: postMock },
 }));
 
 import { useUploadStatement } from "./queries";

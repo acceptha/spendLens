@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchMonths } from "../lib/api";
-import { CATEGORIES } from "./CategoryChip";
 import { CategoryDot } from "./CategoryDot";
-import { categoryLabel, categoryNames, type CustomCategory } from "../lib/categories";
+import {
+  categoryGroups, categoryLabel, categoryNames, type CustomCategory,
+} from "../lib/categories";
 import { Button } from "./ui/Button";
 import { Select } from "./ui/Select";
 import { TextField } from "./ui/TextField";
@@ -19,7 +20,7 @@ type Props = {
   paymentMethod?: string | null;
   setPaymentMethod?: (m: string | null) => void;
   paymentOptions?: { value: string; label: string }[];
-  /** 사용자가 추가한 카테고리 — 기본 카테고리 뒤에 나온다. */
+  /** 사용자가 추가한 카테고리 — 고정비/변동비 묶음 안에서 기본 카테고리 뒤에 나온다. */
   customCategories?: CustomCategory[];
   /** 필터들 앞(맨 왼쪽)에 놓는 것 — 거래내역의 "+ 직접 입력" 버튼. 필터와는 구분선으로 나뉜다. */
   leading?: ReactNode;
@@ -60,7 +61,6 @@ export function FilterBar({
     }
   }
 
-  const allKeys = [...CATEGORIES, ...customCategories.map((c) => c.key)];
   const hasFilter =
     month !== null || paymentMethod !== null || categories.length > 0 || search !== "";
 
@@ -155,17 +155,22 @@ export function FilterBar({
             </summary>
             <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded z-10 whitespace-nowrap">
               <div className="p-2 max-h-64 overflow-y-auto">
-              {allKeys.map((c) => (
-                <label key={c} className="flex items-center gap-2 text-xs text-label hover:bg-surface-hover px-2 py-1 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={categories.includes(c)}
-                    onChange={() => toggleCategory(c)}
-                    aria-label={categoryLabel(c, names)}
-                  />
-                  <CategoryDot category={c} custom={customCategories} />
-                  {categoryLabel(c, names)}
-                </label>
+              {categoryGroups(customCategories).map((g) => (
+                <div key={g.label} role="group" aria-label={g.label}>
+                  <div className="px-2 pt-1.5 pb-1 text-[11px] text-label-alt">{g.label}</div>
+                  {g.keys.map((c) => (
+                    <label key={c} className="flex items-center gap-2 text-xs text-label hover:bg-surface-hover px-2 py-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={categories.includes(c)}
+                        onChange={() => toggleCategory(c)}
+                        aria-label={categoryLabel(c, names)}
+                      />
+                      <CategoryDot category={c} custom={customCategories} />
+                      {categoryLabel(c, names)}
+                    </label>
+                  ))}
+                </div>
               ))}
               </div>
               {onManageCategories && (

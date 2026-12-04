@@ -68,16 +68,16 @@ describe("FilterBar", () => {
       <FilterBar
         month={null}
         setMonth={() => {}}
-        categories={["coffee"]}
+        categories={["snack"]}
         setCategories={setCategories}
         search=""
         setSearch={() => {}}
       />,
     );
     fireEvent.click(screen.getByLabelText("카테고리 1개 선택됨"));
-    const checkbox = screen.getByLabelText("점심");
+    const checkbox = screen.getByLabelText("식비");
     fireEvent.click(checkbox);
-    expect(setCategories).toHaveBeenCalledWith(["coffee", "lunch"]);
+    expect(setCategories).toHaveBeenCalledWith(["snack", "food"]);
   });
 
   it("lists custom categories in the category filter", () => {
@@ -121,11 +121,11 @@ describe("FilterBar", () => {
 
   it("shows each selected category as a chip that removes just that one", () => {
     const props = setup({
-      categories: ["coffee", "custom:aaaaaaaaaaaa"],
+      categories: ["snack", "custom:aaaaaaaaaaaa"],
       customCategories: [{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }],
     });
     expect(screen.getByRole("button", { name: "반려동물 필터 빼기" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "커피 필터 빼기" }));
+    fireEvent.click(screen.getByRole("button", { name: "간식 필터 빼기" }));
     expect(props.setCategories).toHaveBeenCalledWith(["custom:aaaaaaaaaaaa"]);
   });
 
@@ -137,7 +137,7 @@ describe("FilterBar", () => {
     expect(screen.queryByRole("button", { name: "전체 초기화" })).not.toBeInTheDocument();
     unmount();
 
-    const props = setup({ month: "2026-05", categories: ["coffee"], search: "a", paymentMethod: "cash" });
+    const props = setup({ month: "2026-05", categories: ["snack"], search: "a", paymentMethod: "cash" });
     fireEvent.click(screen.getByRole("button", { name: "전체 초기화" }));
     expect(props.setMonth).toHaveBeenCalledWith(null);
     expect(props.setPaymentMethod).toHaveBeenCalledWith(null);
@@ -166,10 +166,26 @@ describe("FilterBar", () => {
   });
 
   it("marks selected category chips with the category's color", () => {
-    setup({ categories: ["coffee", "groceries"] });
+    setup({ categories: ["snack", "groceries"] });
     const color = (name: string) =>
       screen.getByRole("button", { name }).querySelector("[data-color]")?.getAttribute("data-color");
-    expect(color("커피 필터 빼기")).toBe("amber");
+    expect(color("간식 필터 빼기")).toBe("amber");
     expect(color("장보기 필터 빼기")).toBe("lime");
+  });
+
+  it("groups the category list into variable, fixed and other", () => {
+    render(
+      <FilterBar
+        month={null} setMonth={() => {}} categories={[]} setCategories={() => {}}
+        search="" setSearch={() => {}}
+        customCategories={[{ key: "custom:bbbbbbbbbbbb", name: "헬스장", cost_type: "fixed" }]}
+      />,
+    );
+    const labels = (group: string) =>
+      Array.from(screen.getByRole("group", { name: group }).querySelectorAll("label"))
+        .map((l) => l.textContent);
+    expect(labels("고정비")).toEqual(["주거", "통신", "보험", "구독", "헬스장"]);
+    expect(labels("변동비")).toContain("식비");
+    expect(labels("기타")).toEqual(["저축", "수입", "이체"]);
   });
 });

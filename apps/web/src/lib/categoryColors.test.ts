@@ -28,8 +28,8 @@ describe("category colors", () => {
   });
 
   it("keeps a category's color the same regardless of what else is shown", () => {
-    expect(categoryColor("coffee")).toBe(categoryColor("coffee", CUSTOM));
-    expect(categoryDotClass("coffee")).toBe("bg-amber-500");
+    expect(categoryColor("snack")).toBe(categoryColor("snack", CUSTOM));
+    expect(categoryDotClass("snack")).toBe("bg-amber-500");
   });
 
   it("assigns custom categories by the order they were added, starting with an unused color", () => {

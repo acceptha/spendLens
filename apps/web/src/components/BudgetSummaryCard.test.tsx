@@ -33,18 +33,18 @@ describe("BudgetSummaryCard", () => {
   it("shows total bar and up to 3 alerts (over/warn only)", async () => {
     fetchBudgetStatusMock.mockResolvedValue({ ...base, items: [
       item("_total", "ok", 0.5),
-      item("coffee", "over", 1.24),
+      item("snack", "over", 1.24),
       item("shopping", "warn", 0.3, "130000"),
-      item("lunch", "warn", 0.85),
-      item("dinner", "warn", 0.82),
+      item("food", "warn", 0.85),
+      item("transport", "warn", 0.82),
       item("health", "ok", 0.1),
     ]});
     setup();
     expect(await screen.findByText("총 지출")).toBeInTheDocument();
-    expect(screen.getByText("커피 124% 초과")).toBeInTheDocument();
+    expect(screen.getByText("간식 124% 초과")).toBeInTheDocument();
     expect(screen.getByText("쇼핑 월말 예상 초과")).toBeInTheDocument();
-    expect(screen.getByText("점심 85% 사용")).toBeInTheDocument();
-    expect(screen.queryByText(/저녁/)).toBeNull();   // 최대 3개
+    expect(screen.getByText("식비 85% 사용")).toBeInTheDocument();
+    expect(screen.queryByText(/교통/)).toBeNull();   // 최대 3개
     expect(screen.queryByText(/의료/)).toBeNull();   // ok는 표시 안 함
   });
 });

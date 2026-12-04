@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 
 import { CategoryChip } from "./CategoryChip";
@@ -8,12 +8,12 @@ describe("CategoryChip", () => {
   it("displays effective category", () => {
     render(
       <CategoryChip
-        effective="coffee"
+        effective="snack"
         isOverridden={false}
         onChange={() => {}}
       />,
     );
-    expect(screen.getByRole("button", { name: /커피/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /간식/ })).toBeInTheDocument();
   });
 
   it("shows override dot when overridden", () => {
@@ -79,8 +79,8 @@ describe("CategoryChip", () => {
 
   it("shows each category in its own fixed color, on the chip and in the list", () => {
     const custom = [{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }];
-    render(<CategoryChip effective="coffee" isOverridden={false} onChange={() => {}} custom={custom} />);
-    const chip = screen.getByRole("button", { name: "카테고리: 커피" });
+    render(<CategoryChip effective="snack" isOverridden={false} onChange={() => {}} custom={custom} />);
+    const chip = screen.getByRole("button", { name: "카테고리: 간식" });
     expect(chip.querySelector("[data-color]")).toHaveAttribute("data-color", "amber");
     // 칩 자체는 색으로 칠하지 않는다 — 색은 점으로만.
     expect(chip.className).not.toMatch(/bg-(blue|amber)-/);
@@ -91,5 +91,55 @@ describe("CategoryChip", () => {
     expect(color(/^장보기$/)).toBe("lime");
     expect(color(/^미분류$/)).toBe("zinc");
     expect(color(/^반려동물$/)).toBe("purple");
+  });
+
+  it("groups the list into variable, fixed and other", () => {
+    const custom = [
+      { key: "custom:aaaaaaaaaaaa", name: "반려동물" },
+      { key: "custom:bbbbbbbbbbbb", name: "헬스장", cost_type: "fixed" as const },
+    ];
+    render(<CategoryChip effective="snack" isOverridden={false} onChange={() => {}} custom={custom} />);
+    fireEvent.click(screen.getByRole("button", { name: "카테고리: 간식" }));
+    const labels = (group: string) =>
+      within(screen.getByRole("group", { name: group })).getAllByRole("button")
+        .map((b) => b.textContent?.replace("✓ ", ""));
+    expect(labels("변동비")).toEqual([
+      "식비", "간식", "장보기", "교통", "의료", "여가", "쇼핑", "기타", "미분류", "반려동물"]);
+    expect(labels("고정비")).toEqual(["주거", "통신", "보험", "구독", "헬스장"]);
+    expect(labels("기타")).toEqual(["저축", "수입", "이체"]);
+  });
+
+  it("has no way to add a category unless the parent supports it", () => {
+    render(<CategoryChip effective="snack" isOverridden={false} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "카테고리: 간식" }));
+    expect(screen.queryByRole("button", { name: "+ 새 카테고리" })).toBeNull();
+  });
+
+  it("creates a new category from the list with a trimmed name and the chosen cost type", async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    const onChange = vi.fn();
+    render(<CategoryChip effective="etc" isOverridden={false} onChange={onChange} onCreate={onCreate} />);
+    fireEvent.click(screen.getByRole("button", { name: "카테고리: 기타" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 새 카테고리" }));
+    expect(screen.getByRole("button", { name: "추가" })).toBeDisabled();   // 이름이 비어 있다
+    fireEvent.change(screen.getByLabelText("새 카테고리 이름"), { target: { value: "  헬스장 " } });
+    fireEvent.change(screen.getByLabelText("새 카테고리 고정비·변동비"), { target: { value: "fixed" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith("헬스장", "fixed"));
+    // 지정은 부모가 한다 — 칩은 닫히기만 한다.
+    await waitFor(() => expect(screen.queryByLabelText("새 카테고리 이름")).toBeNull());
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps the form open and explains why when creating fails", async () => {
+    const onCreate = vi.fn().mockRejectedValue(
+      { response: { status: 409, data: { detail: "DUPLICATE_CATEGORY_NAME" } } });
+    render(<CategoryChip effective="etc" isOverridden={false} onChange={() => {}} onCreate={onCreate} />);
+    fireEvent.click(screen.getByRole("button", { name: "카테고리: 기타" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 새 카테고리" }));
+    fireEvent.change(screen.getByLabelText("새 카테고리 이름"), { target: { value: "쇼핑" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(await screen.findByText("같은 이름의 카테고리가 이미 있습니다.")).toBeInTheDocument();
+    expect(screen.getByLabelText("새 카테고리 이름")).toHaveValue("쇼핑");
   });
 });

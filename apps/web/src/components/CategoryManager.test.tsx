@@ -2,17 +2,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { renderWithClient } from "../test/renderWithClient";
 
-const { fetchMock, createMock, renameMock, deleteMock } = vi.hoisted(() => ({
-  fetchMock: vi.fn(), createMock: vi.fn(), renameMock: vi.fn(), deleteMock: vi.fn(),
+const { fetchMock, createMock, updateMock, deleteMock } = vi.hoisted(() => ({
+  fetchMock: vi.fn(), createMock: vi.fn(), updateMock: vi.fn(), deleteMock: vi.fn(),
 }));
 vi.mock("../lib/api", () => ({
   fetchCategories: fetchMock, createCategory: createMock,
-  renameCategory: renameMock, deleteCategory: deleteMock, api: {},
+  updateCategory: updateMock, deleteCategory: deleteMock, api: {},
 }));
 
 import { CategoryManager } from "./CategoryManager";
 
-const PET = { key: "custom:aaaaaaaaaaaa", name: "반려동물" };
+const PET = { key: "custom:aaaaaaaaaaaa", name: "반려동물", cost_type: "variable" };
 
 async function openManager() {
   renderWithClient(<CategoryManager open onClose={() => {}} />);
@@ -21,8 +21,8 @@ async function openManager() {
 describe("CategoryManager", () => {
   beforeEach(() => {
     fetchMock.mockReset().mockResolvedValue([PET]);
-    createMock.mockReset().mockResolvedValue({ key: "custom:bbbbbbbbbbbb", name: "육아" });
-    renameMock.mockReset().mockResolvedValue({ ...PET, name: "강아지" });
+    createMock.mockReset().mockResolvedValue({ key: "custom:bbbbbbbbbbbb", name: "육아", cost_type: "variable" });
+    updateMock.mockReset().mockResolvedValue({ ...PET, name: "강아지" });
     deleteMock.mockReset().mockResolvedValue(undefined);
   });
   afterEach(() => {
@@ -53,7 +53,7 @@ describe("CategoryManager", () => {
     fireEvent.change(screen.getByLabelText("새 카테고리 이름"), { target: { value: "  육아 " } });
     fetchMock.mockResolvedValue([PET, { key: "custom:bbbbbbbbbbbb", name: "육아" }]);
     fireEvent.click(add);
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith("육아"));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith("육아", "variable"));
     expect(await screen.findByText("육아")).toBeInTheDocument();
     expect(screen.getByLabelText("새 카테고리 이름")).toHaveValue("");
   });
@@ -61,7 +61,7 @@ describe("CategoryManager", () => {
   it("explains a duplicate name", async () => {
     createMock.mockRejectedValue({ response: { status: 409, data: { detail: "DUPLICATE_CATEGORY_NAME" } } });
     await openManager();
-    fireEvent.change(screen.getByLabelText("새 카테고리 이름"), { target: { value: "커피" } });
+    fireEvent.change(screen.getByLabelText("새 카테고리 이름"), { target: { value: "간식" } });
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     expect(await screen.findByText("같은 이름의 카테고리가 이미 있습니다.")).toBeInTheDocument();
   });
@@ -83,8 +83,25 @@ describe("CategoryManager", () => {
     expect(input).toHaveValue("반려동물");
     fireEvent.change(input, { target: { value: "강아지" } });
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
-    await waitFor(() => expect(renameMock).toHaveBeenCalledWith(PET.key, "강아지"));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith(PET.key, { name: "강아지" }));
     await waitFor(() => expect(screen.queryByLabelText("반려동물 새 이름")).not.toBeInTheDocument());
+  });
+
+  it("adds a category as a fixed cost when chosen", async () => {
+    await openManager();
+    await screen.findByText("반려동물");
+    fireEvent.change(screen.getByLabelText("새 카테고리 이름"), { target: { value: "헬스장" } });
+    fireEvent.change(screen.getByLabelText("새 카테고리 고정비·변동비"), { target: { value: "fixed" } });
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith("헬스장", "fixed"));
+  });
+
+  it("changes a category between variable and fixed cost", async () => {
+    await openManager();
+    const select = await screen.findByLabelText("반려동물 고정비·변동비");
+    expect(select).toHaveValue("variable");
+    fireEvent.change(select, { target: { value: "fixed" } });
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith(PET.key, { cost_type: "fixed" }));
   });
 
   it("deletes only after confirmation that mentions what happens to transactions", async () => {

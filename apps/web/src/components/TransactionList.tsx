@@ -1,9 +1,10 @@
 import type { TransactionRow } from "../lib/api";
 import { CategoryChip } from "./CategoryChip";
 import { CategoryDot } from "./CategoryDot";
-import { EssentialToggle } from "./EssentialToggle";
 import { PaymentChip } from "./PaymentChip";
-import { categoryLabel, categoryNames, type CustomCategory } from "../lib/categories";
+import {
+  categoryLabel, categoryNames, costType, COST_TYPE_LABELS, type CostType, type CustomCategory,
+} from "../lib/categories";
 import { groupByMonth, isIncome, type MonthGroup } from "../lib/monthGroups";
 import type { PaymentNames } from "../lib/paymentMethods";
 
@@ -13,7 +14,8 @@ export type Txn = TransactionRow;
 type Props = {
   items: TransactionRow[];
   onCategoryChange?: (id: string, newCategory: string) => void;
-  onEssentialChange?: (id: string, override: boolean | null) => void;
+  /** 주면 카테고리 칩에서 새 카테고리를 만들어 그 거래에 바로 지정할 수 있다. 실패하면 reject. */
+  onCategoryCreate?: (id: string, name: string, costType: CostType) => Promise<unknown>;
   onDelete?: (id: string) => void;
   /** 결제수단 칩 — 주면 거래마다 결제수단을 보여주고 바꿀 수 있다. */
   payment?: {
@@ -73,7 +75,7 @@ const CELL_CLS = "sm:table-cell sm:px-3 sm:py-2.5 sm:align-top sm:border-t sm:bo
 const TH_CLS = "px-3 py-2 text-left font-normal";
 
 export function TransactionList({
-  items, onCategoryChange, onEssentialChange, onDelete, payment,
+  items, onCategoryChange, onCategoryCreate, onDelete, payment,
   customCategories, monthHeaders = true, truncated = false,
 }: Props) {
   const names = categoryNames(customCategories ?? []);
@@ -81,6 +83,8 @@ export function TransactionList({
     const income = isIncome(t);
     const amount = Number(t.amount);
     const newDay = !prev || prev.txn_date !== t.txn_date;
+    // 고정비/변동비는 카테고리가 정한다 — 바꾸려면 카테고리를 바꾼다. 수입·이체·저축은 표시 없음.
+    const cost = costType(t.effective_category ?? t.category, customCategories);
     return (
       <tr key={t.id} role="row" className={ROW_CLS}>
         <td role="cell" className={`${CELL_CLS} col-start-1 row-start-1 whitespace-nowrap tabular-nums`}>
@@ -115,6 +119,8 @@ export function TransactionList({
                 isOverridden={t.user_category_override !== null}
                 custom={customCategories}
                 onChange={(newCat) => onCategoryChange(t.id, newCat)}
+                onCreate={onCategoryCreate
+                  && ((name, type) => onCategoryCreate(t.id, name, type))}
               />
             ) : (
               <span className="inline-flex items-center gap-1.5">
@@ -122,12 +128,10 @@ export function TransactionList({
                 <span>[{categoryLabel(t.effective_category ?? t.category, names)}]</span>
               </span>
             )}
-            {onEssentialChange && (
-              <EssentialToggle
-                override={t.essential_override ?? null}
-                effective={t.effective_essential ?? false}
-                onChange={(ov) => onEssentialChange(t.id, ov)}
-              />
+            {cost && (
+              <span className="px-1.5 rounded bg-surface-hover text-label-neutral whitespace-nowrap">
+                {COST_TYPE_LABELS[cost]}
+              </span>
             )}
           </span>
         </td>
@@ -174,7 +178,7 @@ export function TransactionList({
           <tr role="row">
             <th role="columnheader" scope="col" className={`${TH_CLS} w-28`}>날짜</th>
             <th role="columnheader" scope="col" className={TH_CLS}>가맹점</th>
-            <th role="columnheader" scope="col" className={`${TH_CLS} ${onEssentialChange ? "w-[13.5rem]" : "w-28"}`}>카테고리</th>
+            <th role="columnheader" scope="col" className={`${TH_CLS} w-44`}>카테고리</th>
             <th role="columnheader" scope="col" className={`${TH_CLS} w-36`}>결제수단</th>
             <th role="columnheader" scope="col" className={`${TH_CLS} w-28 text-right`}>금액</th>
             {onDelete && (

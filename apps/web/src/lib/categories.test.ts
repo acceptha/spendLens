@@ -16,8 +16,8 @@ describe("category labels", () => {
   });
 
   it("round-trips label ↔ key and falls back to input", () => {
-    expect(categoryLabel("coffee")).toBe("커피");
-    expect(categoryKey("커피")).toBe("coffee");
+    expect(categoryLabel("snack")).toBe("간식");
+    expect(categoryKey("간식")).toBe("snack");
     expect(categoryLabel("nope")).toBe("nope");
     expect(categoryKey("nope")).toBe("nope");
   });
@@ -45,7 +45,7 @@ describe("custom categories", () => {
 
   it("lets custom categories take a budget, unlike income/transfer/savings", () => {
     const keys = budgetableCategories(CUSTOM);
-    expect(keys).toEqual(expect.arrayContaining(["coffee", ...CUSTOM.map((c) => c.key)]));
+    expect(keys).toEqual(expect.arrayContaining(["snack", ...CUSTOM.map((c) => c.key)]));
     for (const k of ["income", "transfer", "savings"]) expect(keys).not.toContain(k);
   });
 });

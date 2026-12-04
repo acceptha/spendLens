@@ -9,10 +9,10 @@ function makeTxn(overrides: Partial<Txn>): Txn {
     txn_time: null,
     amount: "9500.00",
     merchant_raw: "스타벅스 강남대로점",
-    category: "coffee",
-    auto_category: "coffee",
+    category: "snack",
+    auto_category: "snack",
     user_category_override: null,
-    effective_category: "coffee",
+    effective_category: "snack",
     ...overrides,
   };
 }
@@ -28,7 +28,7 @@ describe("TransactionList", () => {
     render(<TransactionList items={items} />);
     expect(screen.getByText(/스타벅스/)).toBeInTheDocument();
     expect(screen.getAllByText(/9,500원/)).toHaveLength(2); // 월 헤더 합 + 행
-    expect(screen.getByText(/\[커피\]/)).toBeInTheDocument();  // no onCategoryChange → 텍스트 칩
+    expect(screen.getByText(/\[간식\]/)).toBeInTheDocument();  // no onCategoryChange → 텍스트 칩
   });
 
   it("shows canceled badge in Korean", () => {
@@ -175,5 +175,22 @@ describe("TransactionList", () => {
       <TransactionList items={items} customCategories={custom} onCategoryChange={() => {}} />,
     );
     expect(screen.getByRole("button", { name: "카테고리: 반려동물" })).toBeInTheDocument();
+  });
+
+  it("labels each spending transaction as fixed or variable cost by its category", () => {
+    const gym = { key: "custom:aaaaaaaaaaaa", name: "헬스장", cost_type: "fixed" as const };
+    const row = (id: string, category: string) =>
+      makeTxn({ id, category, auto_category: category, effective_category: category });
+    render(
+      <TransactionList
+        customCategories={[gym]}
+        items={[row("a", "snack"), row("b", "telecom"), row("c", gym.key), row("d", "transfer")]}
+      />,
+    );
+    const cells = screen.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
+    expect(cells[0]).toContain("변동비");
+    expect(cells[1]).toContain("고정비");
+    expect(cells[2]).toContain("고정비");   // 추가 카테고리는 사용자가 고른 값
+    expect(cells[3]).not.toMatch(/고정비|변동비/);   // 이체는 지출이 아니다
   });
 });

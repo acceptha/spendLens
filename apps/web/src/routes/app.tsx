@@ -11,6 +11,7 @@ import { FilterBar } from "../components/FilterBar";
 import { ManualEntryForm } from "../components/ManualEntryForm";
 import { CategoryManager } from "../components/CategoryManager";
 import { SameMerchantBanner, type SameMerchantOffer } from "../components/SameMerchantBanner";
+import type { CostType } from "../lib/categories";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { paymentLabel, paymentOptions } from "../lib/paymentMethods";
 import { uploadErrorMessage, uploadSuccessMessage } from "../lib/uploadMessages";
@@ -19,12 +20,12 @@ import {
   useTransactions,
   useUploadStatement,
   useCategoryOverride,
-  useEssentialOverride,
   useDeleteTransaction,
   useApplyToMerchant,
   usePaymentMethods,
   usePaymentMethodOverride,
   useCustomCategories,
+  useCreateCategory,
 } from "../lib/queries";
 
 export function AppPage() {
@@ -59,7 +60,7 @@ export function AppPage() {
   });
   const upload = useUploadStatement();
   const categoryOverride = useCategoryOverride();
-  const essentialOverride = useEssentialOverride();
+  const createCategory = useCreateCategory();
   const deleteTxn = useDeleteTransaction();
   const applyToMerchant = useApplyToMerchant();
   const paymentOverride = usePaymentMethodOverride();
@@ -100,6 +101,12 @@ export function AppPage() {
           : null);
       },
     });
+  }
+
+  /** 칩에서 새 카테고리를 만들고 그 거래에 바로 지정. 만들기가 실패하면 칩이 이유를 보여준다. */
+  async function createAndAssignCategory(id: string, name: string, costType: CostType) {
+    const created = await createCategory.mutateAsync({ name, costType });
+    changeCategory(id, created.key);
   }
 
   function applyOffer() {
@@ -186,8 +193,7 @@ export function AppPage() {
               truncated={hasMore}
               customCategories={customCategories.list}
               onCategoryChange={changeCategory}
-              onEssentialChange={(id, override) =>
-                essentialOverride.mutate({ id, essentialOverride: override })}
+              onCategoryCreate={createAndAssignCategory}
               onDelete={(id) => deleteTxn.mutate(id)}
               payment={{
                 options: payment.options,

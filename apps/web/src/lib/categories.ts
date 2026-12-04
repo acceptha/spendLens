@@ -1,17 +1,14 @@
-// 카테고리 키(API·DB 값) → 화면 표시용 한글 라벨. 키는 백엔드 rulebook/essential과 동기화.
+// 카테고리 키(API·DB 값) → 화면 표시용 한글 라벨. 키는 백엔드 rulebook/cost_type과 동기화.
 export const CATEGORY_LABELS: Record<string, string> = {
   housing: "주거",
-  utilities: "공과금",
   telecom: "통신",
-  groceries: "장보기",
-  health: "의료",
   insurance: "보험",
-  transport: "교통",
-  lunch: "점심",
-  dinner: "저녁",
-  coffee: "커피",
-  snack_late: "간식·야식",
   subscription: "구독",
+  food: "식비",
+  snack: "간식",
+  groceries: "장보기",
+  transport: "교통",
+  health: "의료",
   entertainment: "여가",
   shopping: "쇼핑",
   savings: "저축",
@@ -21,17 +18,27 @@ export const CATEGORY_LABELS: Record<string, string> = {
   unknown: "미분류",
 };
 
-/** 기본 카테고리 — 고르는 목록(칩·필터·직접 입력)에 나오는 순서. */
+/** 기본 카테고리 — 고르는 목록(칩·필터·직접 입력)에 나오는 순서.
+ *  자주 고르는 변동비가 먼저, 그다음 고정비, 지출 집계 밖(저축·수입·이체)이 마지막. */
 export const BUILTIN_CATEGORIES = [
-  "coffee", "lunch", "dinner", "snack_late",
-  "groceries", "transport", "telecom",
-  "subscription", "entertainment", "health",
-  "shopping", "utilities", "etc", "unknown",
-  "savings", "insurance", "income", "transfer", "housing",
+  "food", "snack", "groceries", "transport", "health",
+  "entertainment", "shopping", "etc", "unknown",
+  "housing", "telecom", "insurance", "subscription",
+  "savings", "income", "transfer",
 ] as const;
 
-/** 사용자가 추가한 카테고리. key는 서버가 만든 'custom:<12 hex>'. */
-export type CustomCategory = { key: string; name: string };
+/** 고정비/변동비 — 카테고리가 정한다(거래마다 따로 지정하지 않는다). */
+export type CostType = "fixed" | "variable";
+export const COST_TYPE_LABELS: Record<CostType, string> = { fixed: "고정비", variable: "변동비" };
+
+/** 고정비인 기본 카테고리 (서버 app/categorization/cost_type.py와 같은 값). 나머지 지출 카테고리는 변동비. */
+export const FIXED_CATEGORIES = ["housing", "telecom", "insurance", "subscription"];
+/** 지출 집계에서 빠지는 카테고리 — 고정비도 변동비도 아니다. */
+const NON_SPENDING_CATEGORIES = ["income", "transfer", "savings"];
+
+/** 사용자가 추가한 카테고리. key는 서버가 만든 'custom:<12 hex>'.
+ *  cost_type은 만들 때 사용자가 고른다(없으면 변동비). */
+export type CustomCategory = { key: string; name: string; cost_type?: CostType };
 /** 추가 카테고리 키 → 이름. */
 export type CategoryNames = Record<string, string>;
 
@@ -39,6 +46,35 @@ export const CATEGORY_NAME_MAX_LENGTH = 20; // 서버(app/categories/service.py)
 
 export function isCustomCategory(key: string): boolean {
   return key.startsWith("custom:");
+}
+
+/** 카테고리의 고정비/변동비. 지출이 아닌 카테고리(수입·이체·저축)는 null. */
+export function costType(key: string, custom: CustomCategory[] = []): CostType | null {
+  if (NON_SPENDING_CATEGORIES.includes(key)) return null;
+  if (FIXED_CATEGORIES.includes(key)) return "fixed";
+  return custom.find((c) => c.key === key)?.cost_type ?? "variable";
+}
+
+/** 고르는 목록(칩·필터)을 변동비 / 고정비 / 기타(지출 아님)로 묶는다.
+ *  묶음 안에서는 기본 카테고리가 먼저, 추가 카테고리는 추가한 순서. 빈 묶음은 없다. */
+export function categoryGroups(custom: CustomCategory[] = []): { label: string; keys: string[] }[] {
+  const keys = allCategories(custom);
+  return [
+    { label: COST_TYPE_LABELS.variable, keys: keys.filter((k) => costType(k, custom) === "variable") },
+    { label: COST_TYPE_LABELS.fixed, keys: keys.filter((k) => costType(k, custom) === "fixed") },
+    { label: "기타", keys: keys.filter((k) => costType(k, custom) === null) },
+  ];
+}
+
+/** 카테고리 추가·수정 요청이 실패한 이유를 사용자에게 보여줄 문장으로. */
+export function categoryErrorMessage(err: unknown): string {
+  const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+  if (detail === "DUPLICATE_CATEGORY_NAME") return "같은 이름의 카테고리가 이미 있습니다.";
+  if (typeof detail === "object" && detail !== null
+      && (detail as { error?: string }).error === "CATEGORY_LIMIT_REACHED") {
+    return `카테고리는 ${(detail as { limit?: number }).limit ?? ""}개까지 추가할 수 있습니다.`;
+  }
+  return "저장하지 못했습니다. 잠시 후 다시 시도해주세요.";
 }
 
 export function categoryNames(custom: CustomCategory[]): CategoryNames {
@@ -70,7 +106,7 @@ export const TOTAL_KEY = "_total";
 /** 예산을 걸 수 있는 기본 카테고리 — 지출 집계에서 빠지는 수입·이체·저축 제외 (서버와 동일).
  *  추가 카테고리는 모두 지출 카테고리라 예산을 걸 수 있다(budgetableCategories). */
 export const BUDGETABLE_CATEGORIES = Object.keys(CATEGORY_LABELS).filter(
-  (k) => !["income", "transfer", "savings"].includes(k),
+  (k) => !NON_SPENDING_CATEGORIES.includes(k),
 );
 
 export function budgetableCategories(custom: CustomCategory[] = []): string[] {

@@ -7,8 +7,8 @@ vi.mock("../lib/api", () => ({
   fetchInsight: fetchMock,
   generateInsight: genMock,
   fetchTransactions: vi.fn(), fetchMonths: vi.fn(), fetchSummary: vi.fn(),
-  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByEssential: vi.fn(),
-  fetchTopMerchants: vi.fn(), patchCategory: vi.fn(), patchEssential: vi.fn(),
+  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByCostType: vi.fn(),
+  fetchTopMerchants: vi.fn(), patchCategory: vi.fn(),
   api: { post: vi.fn() },
 }));
 

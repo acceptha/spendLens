@@ -22,8 +22,8 @@ const TREND = {
   months: ["2026-09", "2026-10"],
   categories: [
     { category: "groceries", amounts: ["300000.00", "250000.00"], total: "550000.00" },
-    { category: "dinner", amounts: ["100000.00", "120000.00"], total: "220000.00" },
-    { category: "coffee", amounts: ["40000.00", "0"], total: "40000.00" },
+    { category: "food", amounts: ["100000.00", "120000.00"], total: "220000.00" },
+    { category: "snack", amounts: ["40000.00", "0"], total: "40000.00" },
     { category: "shopping", amounts: ["0", "30000.00"], total: "30000.00" },
   ],
 };
@@ -42,7 +42,7 @@ describe("CategoryTrendCard", () => {
   it("shows the top three categories by default with monthly amounts and totals", async () => {
     renderWithClient(<CategoryTrendCard />);
     await screen.findByRole("table", { name: "카테고리별 월 지출" });
-    expect(rowLabels()).toEqual(["장보기", "저녁", "커피"]);
+    expect(rowLabels()).toEqual(["장보기", "식비", "간식"]);
     expect(screen.getByRole("columnheader", { name: "2026-09" })).toBeInTheDocument();
     expect(screen.getByText("₩300,000")).toBeInTheDocument();
     expect(screen.getByText("₩550,000")).toBeInTheDocument();
@@ -55,15 +55,15 @@ describe("CategoryTrendCard", () => {
     renderWithClient(<CategoryTrendCard />);
     await screen.findByRole("table", { name: "카테고리별 월 지출" });
     fireEvent.click(screen.getByRole("button", { name: /쇼핑/ }));
-    expect(rowLabels()).toEqual(["장보기", "저녁", "커피", "쇼핑"]);
+    expect(rowLabels()).toEqual(["장보기", "식비", "간식", "쇼핑"]);
     fireEvent.click(screen.getByRole("button", { name: /장보기/ }));
-    expect(rowLabels()).toEqual(["저녁", "커피", "쇼핑"]);
+    expect(rowLabels()).toEqual(["식비", "간식", "쇼핑"]);
   });
 
   it("asks to pick a category when none is selected", async () => {
     renderWithClient(<CategoryTrendCard />);
     await screen.findByRole("table", { name: "카테고리별 월 지출" });
-    for (const name of [/장보기/, /저녁/, /커피/]) {
+    for (const name of [/장보기/, /식비/, /간식/]) {
       fireEvent.click(screen.getByRole("button", { name }));
     }
     expect(screen.getByText("카테고리를 하나 이상 고르세요.")).toBeInTheDocument();
@@ -95,7 +95,7 @@ describe("CategoryTrendCard", () => {
 
   it("colors each category button with the category's fixed color, not its rank", async () => {
     renderWithClient(<CategoryTrendCard />);
-    const coffee = await screen.findByRole("button", { name: /커피/ });
+    const coffee = await screen.findByRole("button", { name: /간식/ });
     expect(coffee.querySelector("[data-color]")).toHaveAttribute("data-color", "amber");
     expect(screen.getByRole("button", { name: /장보기/ }).querySelector("[data-color]"))
       .toHaveAttribute("data-color", "lime");

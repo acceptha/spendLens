@@ -6,10 +6,8 @@ import { isCustomCategory, type CustomCategory } from "./categories";
 // 한 화면에 자주 같이 나오는 것끼리(식비 계열 등)는 색상환에서 떨어뜨렸고,
 // 지출이 아닌 것(이체·기타·미분류)은 회색 계열.
 export const CATEGORY_COLORS: Record<string, string> = {
-  coffee: "amber",
-  lunch: "sky",
-  dinner: "violet",
-  snack_late: "rose",
+  food: "sky",
+  snack: "amber",
   groceries: "lime",
   transport: "teal",
   telecom: "indigo",
@@ -17,7 +15,6 @@ export const CATEGORY_COLORS: Record<string, string> = {
   entertainment: "pink",
   health: "red",
   shopping: "orange",
-  utilities: "cyan",
   housing: "blue",
   insurance: "emerald",
   savings: "yellow",

@@ -16,9 +16,9 @@ import {
   fetchCategoryTrend,
   fetchCategories,
   createCategory,
-  renameCategory,
+  updateCategory,
   deleteCategory,
-  fetchByEssential,
+  fetchByCostType,
   fetchByPaymentMethod,
   fetchPaymentMethods,
   patchPaymentMethod,
@@ -28,7 +28,6 @@ import {
   generateInsight,
   patchCategory,
   applyCategoryToMerchant,
-  patchEssential,
   deleteTransaction,
   createTransaction,
   fetchBudgetStatus,
@@ -38,7 +37,7 @@ import {
   type ManualTransactionInput,
   type TransactionRow,
 } from "./api";
-import { categoryNames, type CustomCategory } from "./categories";
+import { categoryNames, type CostType, type CustomCategory } from "./categories";
 
 /** 거래 목록을 한 번에 몇 건씩 보여줄지 — "더 보기"가 이만큼씩 늘린다. */
 export const TXN_PAGE_SIZE = 200;
@@ -64,7 +63,7 @@ export const qk = {
     categoryTrend: (lastN: number) => ["dashboard", "categoryTrend", lastN] as const,
     topMerchants: (month: string, limit: number) =>
       ["dashboard", "topMerchants", month, limit] as const,
-    byEssential: (month: string) => ["dashboard", "byEssential", month] as const,
+    byCostType: (month: string) => ["dashboard", "byCostType", month] as const,
     byPaymentMethod: (month: string) => ["dashboard", "byPaymentMethod", month] as const,
   },
   paymentMethods: () => ["paymentMethods"] as const,
@@ -153,7 +152,7 @@ export function useCustomCategories() {
   return { list, names, query };
 }
 
-/** 카테고리 이름·존재 여부가 바뀌면 그것을 보여주는 화면 전부를 다시 받는다. */
+/** 카테고리 이름·고정비/변동비·존재 여부가 바뀌면 그것을 보여주는 화면 전부를 다시 받는다. */
 function useInvalidateCategoryViews() {
   const qc = useQueryClient();
   return (alsoData: boolean) => {
@@ -168,18 +167,27 @@ function useInvalidateCategoryViews() {
 }
 
 export function useCreateCategory() {
+  const qc = useQueryClient();
   const invalidate = useInvalidateCategoryViews();
   return useMutation({
-    mutationFn: (name: string) => createCategory(name),
-    onSuccess: () => invalidate(false),
+    mutationFn: ({ name, costType }: { name: string; costType?: CostType }) =>
+      createCategory(name, costType),
+    onSuccess: (row) => {
+      // 만든 직후 거래에 지정해도 이름·색이 바로 보이도록 목록에 먼저 넣는다.
+      qc.setQueryData<CustomCategory[]>(qk.categories(), (old) =>
+        old && !old.some((c) => c.key === row.key) ? [...old, row] : old);
+      invalidate(false);
+    },
   });
 }
 
-export function useRenameCategory() {
+/** 이름·고정비/변동비 변경. 고정비/변동비가 바뀌면 대시보드 집계도 달라진다. */
+export function useUpdateCategory() {
   const invalidate = useInvalidateCategoryViews();
   return useMutation({
-    mutationFn: ({ key, name }: { key: string; name: string }) => renameCategory(key, name),
-    onSuccess: () => invalidate(false),
+    mutationFn: ({ key, ...patch }: { key: string; name?: string; cost_type?: CostType }) =>
+      updateCategory(key, patch),
+    onSuccess: (_data, vars) => invalidate(vars.cost_type !== undefined),
   });
 }
 
@@ -215,10 +223,10 @@ export function usePaymentMethods() {
   return useQuery({ queryKey: qk.paymentMethods(), queryFn: fetchPaymentMethods });
 }
 
-export function useByEssential(month: string | undefined) {
+export function useByCostType(month: string | undefined) {
   return useQuery({
-    queryKey: qk.dashboard.byEssential(month ?? ""),
-    queryFn: () => fetchByEssential(month!),
+    queryKey: qk.dashboard.byCostType(month ?? ""),
+    queryFn: () => fetchByCostType(month!),
     enabled: !!month,
     placeholderData: keepPreviousData,
   });
@@ -306,30 +314,6 @@ export function useCategoryOverride() {
     onSettled: () => {
       // 경합 가드: 마지막으로 settle되는 mutation만 무효화 (진행 중 낙관적 상태 보존)
       if (qc.isMutating({ mutationKey: CATEGORY_MUTATION_KEY }) === 1) {
-        invalidateTxnDerived(qc);
-      }
-    },
-  });
-}
-
-const ESSENTIAL_MUTATION_KEY = ["override-essential"] as const;
-
-export function useEssentialOverride() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationKey: ESSENTIAL_MUTATION_KEY,
-    mutationFn: ({ id, essentialOverride }: { id: string; essentialOverride: boolean | null }) =>
-      patchEssential(id, essentialOverride),
-    onMutate: async ({ id, essentialOverride }) => {
-      await qc.cancelQueries({ queryKey: ["transactions"] });
-      const snapshots = patchTxnCaches(qc, id, { essential_override: essentialOverride });
-      return { snapshots };
-    },
-    onError: (_err, _vars, context) => {
-      rollbackTxnCaches(qc, context?.snapshots);
-    },
-    onSettled: () => {
-      if (qc.isMutating({ mutationKey: ESSENTIAL_MUTATION_KEY }) === 1) {
         invalidateTxnDerived(qc);
       }
     },
