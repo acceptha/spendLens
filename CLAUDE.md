@@ -79,7 +79,7 @@ apps/api/app/
 │   ├── cache.py
 │   ├── budget.py
 │   ├── merchant.py
-│   ├── essential.py
+│   ├── cost_type.py     # 고정비/변동비 대분류, 지출 집계 제외 카테고리
 │   └── labels.py
 ├── common/              # 인프라 (라우트 없음)
 │   └── rate_limit.py
@@ -271,7 +271,7 @@ secret = settings.jwt_secret
 - 필요한 토큰·컴포넌트가 없으면 화면에서 임시로 만들지 말고 **먼저** `tailwind.config.js` 또는 `components/ui/`에 추가한 뒤 쓴다. 2번 이상 반복될 때만 추가한다.
 - 보조 글자는 `text-label-alt`까지만 낮춘다 (그보다 어두우면 어두운 배경에서 WCAG AA 4.5:1 미달).
 - 상태는 색만으로 구분하지 않는다 — 문구나 배지("초과", "주의")를 함께 둔다.
-- 예외: 카테고리 칩·필수 여부 토글의 배경색, Tremor 차트 색(`colors` prop)은 데이터 표현 색이라 원시 팔레트를 쓴다.
+- 예외: 카테고리 칩의 배경색, Tremor 차트 색(`colors` prop)은 데이터 표현 색이라 원시 팔레트를 쓴다.
 
 - **DO**: `<Button variant="text">취소</Button>`, `className="text-label-alt border-line"`
 - **DON'T**: `<button className="bg-blue-600 ...">`, `className="text-zinc-500 border-zinc-800"`

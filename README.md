@@ -33,13 +33,16 @@ Live:
 
 같은 기간을 우리카드 이용대금명세서와 이용내역 두 형식으로 모두 올리면 중복 집계된다(명세서에 승인번호가 없어 서로 대조할 수 없음).
 
-## 카테고리 분류 (기본 19개 + 사용자 추가)
-- 카드 지출: coffee · lunch · dinner · snack_late · groceries · transport · telecom · subscription · entertainment · health · shopping · utilities · etc · unknown
-- W3 통장: **savings · insurance · income · transfer · housing**
+## 카테고리 분류 (기본 16개 + 사용자 추가)
+- **고정비**: housing(주거 — 월세·공과금·관리비) · telecom(통신) · insurance(보험) · subscription(구독)
+- **변동비**: food(식비) · snack(간식 — 카페·야식 포함) · groceries · transport · health · entertainment · shopping · etc · unknown
+- 지출 집계 밖: savings · income · transfer
+
+고정비/변동비는 카테고리가 정한다(거래마다 따로 지정하지 않음). 사용자가 추가한 카테고리는 만들 때 고정비/변동비를 고르고(기본 변동비) 나중에 바꿀 수 있다. 대시보드는 지출을 고정비·변동비로 먼저 나누고 그 안에서 카테고리별로 보여주며, 거래내역은 거래마다 고정비/변동비를 표시한다.
 
 분류 흐름: 수정 학습(같은 가맹점에 사용자가 고친 카테고리) → 룰북 정규식 → Redis 캐시 → Claude Haiku LLM → "unknown". 사용자가 거래의 카테고리 칩을 클릭해 직접 수정하면 `user_category_override`로 영구 저장 (재업로드해도 보존).
 
-사용자는 자기만의 카테고리(예: "반려동물")를 추가할 수 있다. 자동 분류는 기본 19개로만 하고, 추가 카테고리는 거래에서 직접 지정한다(지정하면 같은 가맹점의 다음 업로드에 이어짐).
+사용자는 자기만의 카테고리(예: "반려동물")를 추가할 수 있다. 자동 분류는 기본 16개로만 하고, 추가 카테고리는 거래에서 직접 지정한다(지정하면 같은 가맹점의 다음 업로드에 이어짐).
 
 ## Repo Layout
 ```

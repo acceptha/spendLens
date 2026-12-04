@@ -29,11 +29,11 @@
 | 모듈 | 역할 |
 |---|---|
 | `auth/` | 회원가입·로그인·JWT·refresh·로그아웃, 관리자 시드, rate limit |
-| `transactions/` | 명세서 업로드, 거래 목록/필터/검색, 직접 입력·삭제, 카테고리·essential·결제수단 수정 |
+| `transactions/` | 명세서 업로드, 거래 목록/필터/검색, 직접 입력·삭제, 카테고리·결제수단 수정 |
 | `parsers/` | 카드/은행 XLSX 파서 (registry 패턴, 라우트 없음) |
-| `categorization/` | 룰북 + Claude Haiku LLM 분류, 월간 예산 가드, essential 매핑 |
+| `categorization/` | 룰북 + Claude Haiku LLM 분류, 월간 예산 가드, 고정비/변동비 매핑 |
 | `categories/` | 사용자가 추가한 카테고리(추가·이름 변경·삭제) |
-| `dashboard/` | 집계 API (요약·카테고리·일별·현금흐름·카테고리 추이·결제수단·필수/비필수·Top 가맹점) |
+| `dashboard/` | 집계 API (요약·카테고리·일별·현금흐름·카테고리 추이·결제수단·고정비/변동비·Top 가맹점) |
 | `budgets/` | 월 예산 설정·현황 |
 | `reports/` | 월 결산(대시보드·예산·인사이트 조합) |
 | `insights/` | 월간 LLM 인사이트 생성 + DB 캐시 |
@@ -62,9 +62,9 @@
 ### 3.3 카테고리 자동 분류
 - **수정 학습**: 사용자가 직접 고친 카테고리는 같은 정규화 가맹점(브랜드)의 다음 업로드에 자동 분류로 적용(가장 최근 수정 우선, 사용자별). 룰북/LLM보다 먼저 — `categorization/service.learned_categories`.
 - **2단계**: 룰북(가맹점명 규칙) 우선 → 미매칭만 **Claude Haiku LLM** 분류.
-- **추가 카테고리**: 사용자가 자기만의 카테고리를 만들 수 있다(이름 1~20자, 사용자당 30개, 기본 카테고리·내 다른 카테고리와 이름 중복 불가). 키는 서버가 만든 `custom:<12 hex>`이고 거래의 `category`/`user_category_override`에 그대로 들어가 집계 쿼리는 그대로다. 자동 분류는 기본 카테고리만 내고, 추가 카테고리는 지출 카테고리(필수 여부 기본값 "선택")다. 삭제하면 그 카테고리의 거래는 자동 분류값(직접 입력하며 고른 거래는 미분류)으로 돌아가고 그 카테고리의 예산이 지워진다. 관리 화면은 거래내역의 카테고리 필터 → "카테고리 추가·관리".
+- **추가 카테고리**: 사용자가 자기만의 카테고리를 만들 수 있다(이름 1~20자, 사용자당 30개, 기본 카테고리·내 다른 카테고리와 이름 중복 불가). 키는 서버가 만든 `custom:<12 hex>`이고 거래의 `category`/`user_category_override`에 그대로 들어가 집계 쿼리는 그대로다. 자동 분류는 기본 카테고리만 내고, 추가 카테고리는 지출 카테고리이고 고정비/변동비를 사용자가 고른다(기본 변동비). 삭제하면 그 카테고리의 거래는 자동 분류값(직접 입력하며 고른 거래는 미분류)으로 돌아가고 그 카테고리의 예산이 지워진다. 관리 화면은 거래내역의 카테고리 필터 → "카테고리 추가·관리". 거래의 카테고리 칩 목록 아래 "+ 새 카테고리"로 만들면 그 거래에 바로 지정된다. 칩·필터의 카테고리 목록은 변동비 / 고정비 / 기타로 묶여 나온다.
 - **카테고리 고정 색**: 카테고리마다 색 하나(`apps/web/src/lib/categoryColors.ts`) — 칩·필터·도넛·추이 그래프가 같은 색을 쓴다. 추가 카테고리는 추가한 순서대로 배정.
-- 기본 카테고리 19종(housing, utilities, telecom, groceries, health, insurance, transport, lunch, dinner, savings, income, transfer, coffee, snack_late, subscription, entertainment, shopping, etc, unknown).
+- 기본 카테고리 16종. 고정비 4(housing, telecom, insurance, subscription) · 변동비 9(food, snack, groceries, transport, health, entertainment, shopping, etc, unknown) · 지출 집계 밖 3(savings, income, transfer). 고정비/변동비는 카테고리가 정한다: 기본 카테고리는 `categorization/cost_type.py`, 사용자 추가 카테고리는 `user_categories.cost_type`(만들 때 선택, 기본 변동비).
 - **월간 LLM 예산 가드** — Redis 버킷에 비용 누적, 한도 초과 시 LLM 호출 차단(분류·인사이트 공유).
 - 사용자가 거래별 카테고리를 직접 오버라이드 가능. `effective_category = COALESCE(user_override, auto_category)` 단일 진실 출처.
 - **가맹점 정규화**(`categorization/merchant.py`): 별칭 테이블(주요 체인 정식명) + 휴리스틱(끝의 지점 토큰 제거)으로 "씨유(CU) 구로JNK점"→`CU`처럼 브랜드 단위로 묶는다. 업로드 시 `merchant_normalized`에 저장하고, Top 가맹점 그룹핑과 LLM 캐시 키(브랜치 통일 → hit↑)에 사용. 룰북은 raw 매칭 유지.
@@ -72,7 +72,7 @@
 ### 3.4 거래 조회 / 관리
 - 목록: **월 하나가 카드 하나**, 그 안에 거래 표(날짜·가맹점·카테고리·결제수단·금액). 월 헤더에 그 달 수입·지출 합(취소 상계, 이체·저축 제외 — 서버 집계와 같은 기준). 같은 날의 둘째 줄부터는 날짜를 생략하고, 좁은 화면에서는 한 줄을 여러 단으로 접는다. 200건씩 "더 보기".
 - 필터 줄: `+ 직접 입력` │ 기간 · 결제수단 · 카테고리(다중) · 가맹점 검색(300ms 디바운스, 지우기 버튼). 고른 카테고리는 칩으로 보이고 하나씩 뺄 수 있으며 "전체 초기화"로 한 번에 지운다.
-- 인라인 수정: 카테고리 칩 드롭다운, **필수/비필수 3-state 토글**(자동/필수/비필수), 결제수단 칩(3.11).
+- 인라인 수정: 카테고리 칩 드롭다운, 결제수단 칩(3.11). 카테고리 옆에 **고정비/변동비 표시**(카테고리를 따라감, 수입·이체·저축은 표시 없음).
 - 낙관적 갱신(즉시 반영 → 실패 시 롤백) + 동시 토글 경합 가드.
 - **같은 가맹점 일괄 변경**: 카테고리를 고치면 같은 브랜드의 다른 거래 N건(직접 고친 것·이미 같은 것 제외)을 "모두 변경"할지 배너로 제안. 일괄 변경도 사용자 수정으로 기록돼 업로드 학습에 이어진다.
 - **직접 입력**: 현금 등 명세서에 없는 지출·수입을 폼으로 추가(`source_type=manual`, "직접 입력" 배지). 결제수단을 고를 수 있고 기본은 현금. 카테고리 생략 시 지출은 업로드와 같은 자동 분류, 수입은 income. 중복 검사 없음(같은 내용 두 번도 각각 기록). 수정은 삭제 후 재입력.
@@ -81,7 +81,7 @@
 ### 3.5 대시보드 분석
 - **요약 지표**: 지출 총액, 전월 대비 증감률, 수입 총액(이체 제외), 순저축, 저축률.
 - **현금흐름 추세**: 월별 지출 vs 수입(최근 N개월).
-- **카테고리별 지출 도넛**, **필수 vs 비필수 도넛**, **Top 5 가맹점**.
+- **카테고리별 지출 도넛**, **고정비 · 변동비**(합계·비중과 그 안의 카테고리별 지출), **Top 5 가맹점**.
 - **카테고리별 추이**: 카테고리를 골라(기본 지출 상위 3개, 최대 6개) 최근 6개월 월별 지출을 선 그래프와 표로 본다. 창과 기준은 현금흐름과 같아 달마다 카테고리 합이 그 달 지출과 일치.
 - **결제수단별 지출**: 카드별·현금·계좌이체 금액·비중·건수. 카드에 이름("생활비 카드")을 붙일 수 있다.
 - 월 선택 시 이전 데이터 유지(`keepPreviousData`)로 깜빡임 없음, 빈 상태 메시지.
@@ -135,13 +135,12 @@
 | GET | `/transactions/months` | 거래 있는 월 목록(DESC) | ✓ |
 | PATCH | `/transactions/{id}` | 카테고리 오버라이드 → `{same_merchant_pending, merchant}` | ✓ |
 | POST | `/transactions/{id}/apply-to-merchant` | 같은 정규화 가맹점의 다른 거래(직접 수정 제외)에 카테고리 일괄 적용 → `{updated}` | ✓ |
-| PATCH | `/transactions/{id}/essential` | 필수/비필수 3-state 토글 | ✓ |
 | PATCH | `/transactions/{id}/payment-method` | 결제수단 지정 `{payment_method}`(null이면 자동값으로) | ✓ |
 | GET | `/transactions/payment-methods` | 내 거래에 쓰인 결제수단과 붙여 둔 이름 | ✓ |
 | PUT | `/transactions/payment-methods/name` | 결제수단(카드)에 이름 붙이기 `{method, name}`(빈 값이면 지움) | ✓ |
 | GET | `/categories` | 내가 추가한 카테고리 목록 | ✓ |
-| POST | `/categories` | 카테고리 추가 `{name}` → 201 `{key, name}`. 중복 409 `DUPLICATE_CATEGORY_NAME`, 한도 400 `CATEGORY_LIMIT_REACHED` | ✓ |
-| PATCH | `/categories/{key}` | 이름 변경 | ✓ |
+| POST | `/categories` | 카테고리 추가 `{name, cost_type?}` → 201 `{key, name, cost_type}`. 중복 409 `DUPLICATE_CATEGORY_NAME`, 한도 400 `CATEGORY_LIMIT_REACHED` | ✓ |
+| PATCH | `/categories/{key}` | 이름·고정비/변동비 변경 `{name?, cost_type?}` | ✓ |
 | DELETE | `/categories/{key}` | 삭제(쓰던 거래는 자동 분류값으로, 그 카테고리 예산 삭제) | ✓ |
 | DELETE | `/transactions/{id}` | 거래 삭제(본인 것만, 하드 삭제 — 같은 명세서 재업로드 시 다시 들어옴) | ✓ |
 | GET | `/dashboard/summary` | 요약 지표(지출/수입/순저축/저축률) | ✓ |
@@ -150,7 +149,7 @@
 | GET | `/dashboard/cashflow-by-month` | 월별 지출 vs 수입(`last_n`) | ✓ |
 | GET | `/dashboard/category-trend` | 카테고리별 월 지출 추이(`last_n`) → `{months, categories:[{category, amounts, total}]}` | ✓ |
 | GET | `/dashboard/by-payment-method` | 결제수단별 지출(금액·건수·이름) | ✓ |
-| GET | `/dashboard/by-essential` | 필수/비필수 집계 | ✓ |
+| GET | `/dashboard/by-cost-type` | 고정비·변동비 합계와 카테고리별 지출 → `[{cost_type, amount, count, categories}]` | ✓ |
 | GET | `/dashboard/top-merchants` | Top 가맹점(`limit`) | ✓ |
 | GET | `/budgets/status?month=YYYY-MM` | 월 예산 현황(예산·사용액·비율·월말 예상·상태) | ✓ |
 | PUT | `/budgets` | 예산 설정 `{category, amount}`(이번 달부터, null=해제, `_total`=총액) | ✓ |
@@ -169,11 +168,11 @@
 | `/` | 랜딩 | Guest Demo / 로그인 진입 |
 | `/guest` | 게스트 데모 | 로그인 없이 시드 거래 열람 |
 | `/login`, `/signup` | 인증 | |
-| `/app` | 거래내역 | 제목 줄 업로드 + 필터 줄(직접 입력 · 기간 · 결제수단 · 카테고리 · 검색) + 월별 거래 표(카테고리·필수 여부·결제수단 수정, 삭제) |
+| `/app` | 거래내역 | 제목 줄 업로드 + 필터 줄(직접 입력 · 기간 · 결제수단 · 카테고리 · 검색) + 월별 거래 표(카테고리·결제수단 수정, 고정비/변동비 표시, 삭제) |
 | `/calendar` | 달력 | 날짜별 지출·수입, 날짜를 누르면 그날 거래 |
 | `/report` | 결산 | 닫힌 달 요약·예산 성적표·전월 대비 변화·Top 5·인사이트 |
 | `/budget` | 예산 | 총액·카테고리별 월 예산 설정, 진행률·월말 예상·주의/초과 |
-| `/dashboard` | 대시보드 | 월간 인사이트 + 예산 요약 + 지표 + 현금흐름·카테고리·필수/비필수 차트 + 카테고리별 추이 + 결제수단별 지출 + Top 가맹점 |
+| `/dashboard` | 대시보드 | 월간 인사이트 + 예산 요약 + 지표 + 현금흐름·카테고리 차트 + 고정비·변동비 + 카테고리별 추이 + 결제수단별 지출 + Top 가맹점 |
 
 `/app`·`/calendar`·`/dashboard`·`/budget`·`/report`는 `ProtectedRoute`로 보호(부팅 시 토큰 재수화 후 판정). 서버 상태는 전부 TanStack Query(`lib/queries.ts`의 쿼리 키 팩토리 + useQuery/useMutation 훅)로 관리.
 
@@ -210,8 +209,8 @@
 ## 8. 알려진 한계 / 후속
 
 - **`ANTHROPIC_API_KEY` 없이도 핵심은 동작**: 인사이트는 룰 기반 폴백, 분류는 룰북으로 처리. 키를 설정하면 LLM 인사이트(더 풍부) + unknown 가맹점 LLM 분류가 추가로 켜짐. `settings.llm_enabled`(placeholder 키가 아니면 True)로 분기.
-- **모든 "지출" 집계는 소비 기준** — `transfer`(이체)·`savings`(저축)를 일관되게 제외한다(`NON_SPENDING_CATEGORIES`): 지출 총액/전월/건수(summary), 카테고리 도넛(by_category), 현금흐름 지출(cashflow expense), Top 가맹점(top_merchants), 필수/비필수(by_essential). effective_category 기준이라 이체를 실제 지출 카테고리로 재분류하면 자동 포함. (이체는 저축성·지출성이 섞여 라벨 없이는 성격 불명, 저축은 비소비.)
+- **모든 "지출" 집계는 소비 기준** — `transfer`(이체)·`savings`(저축)를 일관되게 제외한다(`NON_SPENDING_CATEGORIES`): 지출 총액/전월/건수(summary), 카테고리 도넛(by_category), 현금흐름 지출(cashflow expense), Top 가맹점(top_merchants), 고정비/변동비(by_cost_type). effective_category 기준이라 이체를 실제 지출 카테고리로 재분류하면 자동 포함. (이체는 저축성·지출성이 섞여 라벨 없이는 성격 불명, 저축은 비소비.)
 - 웹 번들: 라우트 코드 스플리팅 적용 — 초기 번들 gzip ~83KB, 대시보드의 Tremor+recharts(gzip ~231KB)는 `/dashboard` 방문 시 지연 로딩. (대시보드 청크 자체는 여전히 큼 — 추가로 recharts/tremor 분리 여지 있음.)
 - 우리카드: 같은 기간을 이용대금명세서와 이용내역 두 형식으로 모두 올리면 중복 집계된다(승인번호가 없어 대조 불가).
-- 추가 카테고리: 필수 여부 기본값을 카테고리 단위로 바꿀 수 없고(거래별 토글만), 색을 직접 고를 수 없다.
+- 추가 카테고리: 색을 직접 고를 수 없다. 고정비/변동비는 카테고리 단위로만 정한다(거래별 지정 없음).
 - 미구현(carry-over): 추가 카드사 파서(현대/신한/국민 등), 비밀번호 재설정/이메일 인증(SMTP), 모바일 푸시. 상세 `docs/retros/w3.md`.
