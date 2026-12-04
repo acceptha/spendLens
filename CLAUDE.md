@@ -79,7 +79,7 @@ apps/api/app/
 │   ├── cache.py
 │   ├── budget.py
 │   ├── merchant.py
-│   ├── cost_type.py     # 고정비/변동비 대분류, 지출 집계 제외 카테고리
+│   ├── cost_type.py     # 수입 / 지출(고정비·변동비) / 합계 제외 갈래
 │   └── labels.py
 ├── common/              # 인프라 (라우트 없음)
 │   └── rate_limit.py
