@@ -6,6 +6,8 @@
 
 - 자동 분류(룰북·LLM)는 기본 카테고리만 낸다. 추가 카테고리는 사용자가 지정할 때 붙고,
   한 번 지정하면 같은 가맹점의 다음 업로드에 이어진다(categorization.learned_categories).
+- 기본 카테고리도 사용자별로 삭제할 수 있다(user_hidden_categories). 삭제하면 고르는 목록에서
+  빠지고, 자동 분류가 그 카테고리를 내면 미분류로 저장한다. 되살릴 수 있다.
 - 추가 카테고리는 지출 카테고리다: 지출 집계에 포함되고, 고정비/변동비는 사용자가 고른다
   (cost_type, 기본 'variable').
 """
@@ -21,6 +23,15 @@ from app.categorization.rulebook import CATEGORIES
 
 NAME_MAX_LENGTH = 20
 MAX_PER_USER = 30
+
+# 삭제할 수 없는 기본 카테고리: 미분류는 갈 곳 없는 거래가 모이는 곳이고,
+# 저축·수입·이체는 "지출이 아님"을 구분하는 데 쓴다(지우면 지출 합계에 섞인다).
+UNDELETABLE_BUILTINS: tuple[str, ...] = ("unknown", "savings", "income", "transfer")
+
+_USAGE_COUNT = (
+    "(SELECT count(*) FROM transactions t "
+    "WHERE t.user_id = uc.user_id AND t.effective_category = uc.key)"
+)
 
 _KEY_RE = re.compile(r"^custom:[0-9a-f]{12}$")
 _BUILTIN_NAMES = {label.lower() for label in CATEGORY_LABELS.values()}
@@ -49,9 +60,13 @@ def validate_category_format(key: str) -> str:
 
 
 async def category_exists(conn: asyncpg.Connection, user_id: UUID, key: str) -> bool:
-    """이 사용자가 쓸 수 있는 카테고리인가(기본 또는 본인이 추가한 것)."""
+    """이 사용자가 쓸 수 있는 카테고리인가(삭제하지 않은 기본 또는 본인이 추가한 것)."""
     if key in CATEGORIES:
-        return True
+        return not await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM user_hidden_categories "
+            "WHERE user_id = $1 AND key = $2)",
+            user_id, key,
+        )
     if not is_custom_key(key):
         return False
     return bool(await conn.fetchval(
@@ -62,8 +77,8 @@ async def category_exists(conn: asyncpg.Connection, user_id: UUID, key: str) -> 
 
 async def list_categories(conn: asyncpg.Connection, user_id: UUID) -> list[dict]:
     rows = await conn.fetch(
-        "SELECT key, name, cost_type FROM user_categories "
-        "WHERE user_id = $1 ORDER BY created_at, key",
+        f"SELECT uc.key, uc.name, uc.cost_type, {_USAGE_COUNT} AS count "  # noqa: S608
+        "FROM user_categories uc WHERE uc.user_id = $1 ORDER BY uc.created_at, uc.key",
         user_id,
     )
     return [dict(r) for r in rows]
@@ -101,7 +116,7 @@ async def create_category(
                 )
         except asyncpg.UniqueViolationError as exc:
             raise DuplicateNameError(name) from exc
-    return {"key": key, "name": name, "cost_type": cost_type}
+    return {"key": key, "name": name, "cost_type": cost_type, "count": 0}
 
 
 async def update_category(
@@ -115,10 +130,10 @@ async def update_category(
         try:
             async with conn.transaction():
                 row = await conn.fetchrow(
-                    "UPDATE user_categories "
+                    "UPDATE user_categories uc "  # noqa: S608
                     "SET name = COALESCE($3, name), cost_type = COALESCE($4, cost_type) "
-                    "WHERE user_id = $1 AND key = $2 "
-                    "RETURNING key, name, cost_type",
+                    "WHERE uc.user_id = $1 AND uc.key = $2 "
+                    f"RETURNING uc.key, uc.name, uc.cost_type, {_USAGE_COUNT} AS count",
                     user_id, key, name, cost_type,
                 )
         except asyncpg.UniqueViolationError as exc:
@@ -140,18 +155,81 @@ async def delete_category(conn: asyncpg.Connection, user_id: UUID, key: str) -> 
         )
         if deleted is None:
             return False
-        await conn.execute(
-            "UPDATE transactions SET user_category_override = NULL "
-            "WHERE user_id = $1 AND user_category_override = $2",
-            user_id, key,
-        )
-        # 직접 입력하면서 이 카테고리를 고른 거래는 category 컬럼에 키가 들어 있다.
-        await conn.execute(
-            "UPDATE transactions SET category = 'unknown' WHERE user_id = $1 AND category = $2",
-            user_id, key,
-        )
-        await conn.execute(
-            "DELETE FROM budgets WHERE user_id = $1 AND category = $2", user_id, key,
-        )
-        await conn.execute("DELETE FROM monthly_insights WHERE user_id = $1", user_id)
+        await _detach(conn, user_id, key)
     return True
+
+
+async def _detach(conn: asyncpg.Connection, user_id: UUID, key: str) -> None:
+    """이 카테고리를 거래·예산에서 떼어 낸다. 사용자가 지정한 거래는 자동 분류값으로,
+    자동 분류값이 이 카테고리인 거래는 미분류로 간다."""
+    await conn.execute(
+        "UPDATE transactions SET user_category_override = NULL "
+        "WHERE user_id = $1 AND user_category_override = $2",
+        user_id, key,
+    )
+    # 자동 분류값(또는 직접 입력하면서 고른 값)은 category 컬럼에 키가 들어 있다.
+    await conn.execute(
+        "UPDATE transactions SET category = 'unknown' WHERE user_id = $1 AND category = $2",
+        user_id, key,
+    )
+    await conn.execute(
+        "DELETE FROM budgets WHERE user_id = $1 AND category = $2", user_id, key,
+    )
+    await conn.execute("DELETE FROM monthly_insights WHERE user_id = $1", user_id)
+
+
+# --- 기본 카테고리 삭제·되살리기 ---
+
+async def hidden_categories(conn: asyncpg.Connection, user_id: UUID) -> set[str]:
+    """이 사용자가 삭제한 기본 카테고리 키."""
+    rows = await conn.fetch(
+        "SELECT key FROM user_hidden_categories WHERE user_id = $1", user_id,
+    )
+    return {r["key"] for r in rows}
+
+
+def without_hidden(category: str, hidden: set[str]) -> str:
+    """자동 분류 결과가 삭제한 카테고리면 미분류로."""
+    return "unknown" if category in hidden else category
+
+
+async def list_builtin(conn: asyncpg.Connection, user_id: UUID) -> list[dict]:
+    """기본 카테고리 전체(rulebook 순서) — 삭제 여부, 삭제 가능 여부, 쓰는 거래 수."""
+    hidden = await hidden_categories(conn, user_id)
+    rows = await conn.fetch(
+        "SELECT effective_category AS key, count(*) AS count FROM transactions "
+        "WHERE user_id = $1 AND effective_category = ANY($2::text[]) GROUP BY 1",
+        user_id, list(CATEGORIES),
+    )
+    counts = {r["key"]: r["count"] for r in rows}
+    return [
+        {
+            "key": key,
+            "hidden": key in hidden,
+            "deletable": key not in UNDELETABLE_BUILTINS,
+            "count": counts.get(key, 0),
+        }
+        for key in CATEGORIES
+    ]
+
+
+async def hide_builtin(conn: asyncpg.Connection, user_id: UUID, key: str) -> None:
+    """기본 카테고리 삭제. Caller가 key를 확인한다(CATEGORIES 안, UNDELETABLE_BUILTINS 밖).
+    이미 삭제한 카테고리면 아무 일도 없다."""
+    async with conn.transaction():
+        await conn.execute(
+            "INSERT INTO user_hidden_categories (user_id, key) VALUES ($1, $2) "
+            "ON CONFLICT DO NOTHING",
+            user_id, key,
+        )
+        await _detach(conn, user_id, key)
+
+
+async def restore_builtin(conn: asyncpg.Connection, user_id: UUID, key: str) -> bool:
+    """삭제한 기본 카테고리 되살리기. 미분류로 바뀐 거래는 그대로 둔다(원래 값을 모른다).
+    삭제한 적 없는 키면 False."""
+    restored = await conn.fetchval(
+        "DELETE FROM user_hidden_categories WHERE user_id = $1 AND key = $2 RETURNING key",
+        user_id, key,
+    )
+    return restored is not None

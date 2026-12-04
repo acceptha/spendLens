@@ -20,6 +20,14 @@ class CategoryOut(BaseModel):
     key: str
     name: str
     cost_type: CostType
+    count: int = 0  # 이 카테고리인 거래 수
+
+
+class BuiltinCategoryOut(BaseModel):
+    key: str
+    hidden: bool      # 사용자가 삭제했다
+    deletable: bool   # 미분류·저축·수입·이체는 삭제할 수 없다
+    count: int        # 이 카테고리인 거래 수
 
 
 class CategoryRequest(BaseModel):

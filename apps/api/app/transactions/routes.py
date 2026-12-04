@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from app.auth.deps import current_user_id
-from app.categories.service import category_exists
+from app.categories.service import category_exists, hidden_categories, without_hidden
 from app.categorization.merchant import normalize_merchant
 from app.categorization.service import classify as classify_category
 from app.categorization.service import learned_categories
@@ -115,6 +115,7 @@ async def upload(
 
     async with acquire() as conn:
         learned = await learned_categories(conn, user_id)
+        hidden = await hidden_categories(conn, user_id)
     # 분류(Redis·LLM 왕복)는 가맹점당 한 번만, 그리고 동시에 — LLM 호출은 건당 0.5~1초라
     # 순차로 돌리면 처음 보는 가맹점이 많은 명세서에서 수십 초가 걸린다.
     pending = list(dict.fromkeys(
@@ -131,8 +132,10 @@ async def upload(
         pending, await asyncio.gather(*(_classify(m) for m in pending)), strict=True
     ))
     for tx in result.transactions:
-        tx.category = (
-            learned.get(normalize_merchant(tx.merchant_raw)) or classified[tx.merchant_raw]
+        # 사용자가 삭제한 기본 카테고리로 분류되면 미분류로 둔다.
+        tx.category = without_hidden(
+            learned.get(normalize_merchant(tx.merchant_raw)) or classified[tx.merchant_raw],
+            hidden,
         )
 
     source_file_id = uuid4()
@@ -310,8 +313,11 @@ async def create_transaction(
     else:
         async with acquire() as conn:
             learned = await learned_categories(conn, user_id)
-        category = learned.get(normalize_merchant(req.merchant)) or await classify_category(
-            req.merchant
+            hidden = await hidden_categories(conn, user_id)
+        category = without_hidden(
+            learned.get(normalize_merchant(req.merchant))
+            or await classify_category(req.merchant),
+            hidden,
         )
 
     # 기존 규칙: 지출(출금)은 양수, 수입(입금)은 음수
