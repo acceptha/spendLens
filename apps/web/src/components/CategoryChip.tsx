@@ -19,13 +19,15 @@ type Props = {
   onChange: (newCategory: string) => void;
   /** 사용자가 추가한 카테고리 — 고정비/변동비 묶음 안에서 기본 카테고리 뒤에 나온다. */
   custom?: CustomCategory[];
+  /** 사용자가 삭제한 기본 카테고리 — 목록에서 뺀다. */
+  hidden?: string[];
   /** 주면 목록 아래에 "+ 새 카테고리"가 나온다. 카테고리를 만들고 이 거래에 지정하는 일은
    *  부모가 한다. 실패하면 reject — 입력란을 그대로 두고 이유를 보여준다. */
   onCreate?: (name: string, costType: CostType) => Promise<unknown>;
 };
 
 export function CategoryChip({
-  effective, isOverridden, onChange, custom = NO_CUSTOM, onCreate,
+  effective, isOverridden, onChange, custom = NO_CUSTOM, hidden, onCreate,
 }: Props) {
   const names = categoryNames(custom);
   const [open, setOpen] = useState(false);
@@ -91,7 +93,7 @@ export function CategoryChip({
       {open && (
         <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded shadow-lg z-10">
           <div className="max-h-60 overflow-y-auto overflow-x-hidden">
-            {categoryGroups(custom).map((g) => (
+            {categoryGroups(custom, hidden).map((g) => (
               <div key={g.label} role="group" aria-label={g.label}>
                 <div className="px-3 pt-2 pb-1 text-[11px] text-label-alt">{g.label}</div>
                 {g.keys.map((c) => (

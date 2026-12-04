@@ -13,6 +13,7 @@ vi.mock("../lib/api", () => ({
   fetchBudgetStatus: fetchBudgetStatusMock,
   putBudget: putBudgetMock,
   fetchCategories: fetchCategoriesMock,
+  fetchBuiltinCategories: vi.fn().mockResolvedValue([]),
   api: { post: vi.fn() },
 }));
 vi.mock("../lib/month", () => ({ currentMonthKST: () => "2026-10" }));

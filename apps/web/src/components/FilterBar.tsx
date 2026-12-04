@@ -22,6 +22,8 @@ type Props = {
   paymentOptions?: { value: string; label: string }[];
   /** 사용자가 추가한 카테고리 — 고정비/변동비 묶음 안에서 기본 카테고리 뒤에 나온다. */
   customCategories?: CustomCategory[];
+  /** 사용자가 삭제한 기본 카테고리 — 목록에서 뺀다. */
+  hiddenCategories?: string[];
   /** 필터들 앞(맨 왼쪽)에 놓는 것 — 거래내역의 "+ 직접 입력" 버튼. 필터와는 구분선으로 나뉜다. */
   leading?: ReactNode;
   /** 주면 카테고리 목록 아래에 "카테고리 관리"가 나온다. */
@@ -31,7 +33,7 @@ type Props = {
 export function FilterBar({
   month, setMonth, categories, setCategories, search, setSearch,
   paymentMethod = null, setPaymentMethod, paymentOptions, customCategories = [],
-  onManageCategories, leading,
+  hiddenCategories, onManageCategories, leading,
 }: Props) {
   const names = categoryNames(customCategories);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
@@ -155,7 +157,7 @@ export function FilterBar({
             </summary>
             <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded z-10 whitespace-nowrap">
               <div className="p-2 max-h-64 overflow-y-auto">
-              {categoryGroups(customCategories).map((g) => (
+              {categoryGroups(customCategories, hiddenCategories).map((g) => (
                 <div key={g.label} role="group" aria-label={g.label}>
                   <div className="px-2 pt-1.5 pb-1 text-[11px] text-label-alt">{g.label}</div>
                   {g.keys.map((c) => (

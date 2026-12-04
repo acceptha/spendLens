@@ -13,6 +13,7 @@ const { fetchTransactionsMock, fetchPaymentMethodsMock, patchPaymentMethodMock }
 );
 vi.mock("../lib/api", () => ({
   fetchCategories: vi.fn().mockResolvedValue([]),
+  fetchBuiltinCategories: vi.fn().mockResolvedValue([]),
   fetchTransactions: fetchTransactionsMock,
   fetchMonths: vi.fn(() => Promise.resolve([])),
   fetchPaymentMethods: fetchPaymentMethodsMock,

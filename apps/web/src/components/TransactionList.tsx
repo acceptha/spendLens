@@ -25,6 +25,8 @@ type Props = {
   };
   /** 사용자가 추가한 카테고리 — 칩에서 고를 수 있고, 이름으로 표시된다. */
   customCategories?: CustomCategory[];
+  /** 사용자가 삭제한 기본 카테고리 — 칩의 고르는 목록에서 뺀다. */
+  hiddenCategories?: string[];
   /** 월별 카드로 나누고 헤더(그 달 수입·지출 합)를 보여준다. 기본 true.
    *  이미 하루치만 보여주는 곳(달력)은 false — 표 하나만 그린다. */
   monthHeaders?: boolean;
@@ -76,7 +78,7 @@ const TH_CLS = "px-3 py-2 text-left font-normal";
 
 export function TransactionList({
   items, onCategoryChange, onCategoryCreate, onDelete, payment,
-  customCategories, monthHeaders = true, truncated = false,
+  customCategories, hiddenCategories, monthHeaders = true, truncated = false,
 }: Props) {
   const names = categoryNames(customCategories ?? []);
   function row(t: TransactionRow, prev: TransactionRow | undefined) {
@@ -118,6 +120,7 @@ export function TransactionList({
                 effective={t.effective_category}
                 isOverridden={t.user_category_override !== null}
                 custom={customCategories}
+                hidden={hiddenCategories}
                 onChange={(newCat) => onCategoryChange(t.id, newCat)}
                 onCreate={onCategoryCreate
                   && ((name, type) => onCategoryCreate(t.id, name, type))}

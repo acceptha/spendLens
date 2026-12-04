@@ -142,4 +142,12 @@ describe("CategoryChip", () => {
     expect(await screen.findByText("같은 이름의 카테고리가 이미 있습니다.")).toBeInTheDocument();
     expect(screen.getByLabelText("새 카테고리 이름")).toHaveValue("쇼핑");
   });
+
+  it("leaves out built-in categories the user deleted", () => {
+    render(<CategoryChip effective="food" isOverridden={false} onChange={() => {}} hidden={["snack", "telecom"]} />);
+    fireEvent.click(screen.getByRole("button", { name: "카테고리: 식비" }));
+    expect(screen.queryByRole("button", { name: "간식" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "통신" })).toBeNull();
+    expect(screen.getByRole("button", { name: "장보기" })).toBeInTheDocument();
+  });
 });

@@ -15,6 +15,9 @@ import {
   fetchCashflowByMonth,
   fetchCategoryTrend,
   fetchCategories,
+  fetchBuiltinCategories,
+  restoreCategory,
+  type BuiltinCategoryRow,
   createCategory,
   updateCategory,
   deleteCategory,
@@ -68,6 +71,7 @@ export const qk = {
   },
   paymentMethods: () => ["paymentMethods"] as const,
   categories: () => ["categories"] as const,
+  builtinCategories: () => ["categories", "builtin"] as const,
   insight: (month: string) => ["insight", month] as const,
   budget: (month: string) => ["budget", month] as const,
   report: (month: string | undefined) => ["report", month ?? "default"] as const,
@@ -152,6 +156,20 @@ export function useCustomCategories() {
   return { list, names, query };
 }
 
+const NO_BUILTIN: BuiltinCategoryRow[] = [];
+
+/** 기본 카테고리의 삭제 여부·거래 수. hidden은 사용자가 삭제한 키 — 고르는 목록에서 뺀다. */
+export function useBuiltinCategories() {
+  const query = useQuery({
+    queryKey: qk.builtinCategories(),
+    queryFn: () => fetchBuiltinCategories(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const rows = query.data ?? NO_BUILTIN;
+  const hidden = useMemo(() => rows.filter((r) => r.hidden).map((r) => r.key), [rows]);
+  return { rows, hidden, query };
+}
+
 /** 카테고리 이름·고정비/변동비·존재 여부가 바뀌면 그것을 보여주는 화면 전부를 다시 받는다. */
 function useInvalidateCategoryViews() {
   const qc = useQueryClient();
@@ -191,6 +209,16 @@ export function useUpdateCategory() {
   });
 }
 
+/** 삭제한 기본 카테고리 되살리기. 거래는 바뀌지 않는다. */
+export function useRestoreCategory() {
+  const invalidate = useInvalidateCategoryViews();
+  return useMutation({
+    mutationFn: (key: string) => restoreCategory(key),
+    onSuccess: () => invalidate(false),
+  });
+}
+
+/** 추가 카테고리 삭제 또는 기본 카테고리 삭제(키로 구분은 서버가 한다). */
 export function useDeleteCategory() {
   const invalidate = useInvalidateCategoryViews();
   return useMutation({

@@ -201,7 +201,20 @@ export async function fetchCashflowByMonth(lastN: number = 6): Promise<CashflowB
   return data;
 }
 /** 사용자가 추가한 카테고리. */
-export type CustomCategoryRow = { key: string; name: string; cost_type: CostType };
+export type CustomCategoryRow = {
+  key: string; name: string; cost_type: CostType; count?: number;
+};
+/** 기본 카테고리 — hidden은 사용자가 삭제했다는 뜻, count는 그 카테고리인 거래 수. */
+export type BuiltinCategoryRow = {
+  key: string; hidden: boolean; deletable: boolean; count: number;
+};
+export async function fetchBuiltinCategories(): Promise<BuiltinCategoryRow[]> {
+  const { data } = await api.get<BuiltinCategoryRow[]>("/categories/builtin");
+  return data;
+}
+export async function restoreCategory(key: string): Promise<void> {
+  await api.post(`/categories/${encodeURIComponent(key)}/restore`);
+}
 export async function fetchCategories(): Promise<CustomCategoryRow[]> {
   const { data } = await api.get<CustomCategoryRow[]>("/categories");
   return data;

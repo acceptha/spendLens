@@ -18,6 +18,7 @@ const {
 }));
 vi.mock("../lib/api", () => ({
   fetchCategories: vi.fn().mockResolvedValue([]),
+  fetchBuiltinCategories: vi.fn().mockResolvedValue([]),
   fetchTransactions: fetchTransactionsMock,
   fetchMonths: vi.fn(() => Promise.resolve([])),
   fetchSummary: vi.fn(), fetchByCategory: vi.fn(),
@@ -264,9 +265,9 @@ describe("AppPage", () => {
     expect(screen.queryByRole("region", { name: "카테고리 관리" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("카테고리 선택"));
     fireEvent.click(screen.getByRole("button", { name: "+ 카테고리 추가·관리" }));
-    expect(screen.getByRole("region", { name: "카테고리 관리" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "카테고리 관리" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
-    expect(screen.queryByRole("region", { name: "카테고리 관리" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "카테고리 관리" })).not.toBeInTheDocument();
   });
 
   it("shows the big upload box only when there are no transactions at all", async () => {

@@ -38,7 +38,7 @@ const NON_SPENDING_CATEGORIES = ["income", "transfer", "savings"];
 
 /** 사용자가 추가한 카테고리. key는 서버가 만든 'custom:<12 hex>'.
  *  cost_type은 만들 때 사용자가 고른다(없으면 변동비). */
-export type CustomCategory = { key: string; name: string; cost_type?: CostType };
+export type CustomCategory = { key: string; name: string; cost_type?: CostType; count?: number };
 /** 추가 카테고리 키 → 이름. */
 export type CategoryNames = Record<string, string>;
 
@@ -56,9 +56,12 @@ export function costType(key: string, custom: CustomCategory[] = []): CostType |
 }
 
 /** 고르는 목록(칩·필터)을 변동비 / 고정비 / 기타(지출 아님)로 묶는다.
- *  묶음 안에서는 기본 카테고리가 먼저, 추가 카테고리는 추가한 순서. 빈 묶음은 없다. */
-export function categoryGroups(custom: CustomCategory[] = []): { label: string; keys: string[] }[] {
-  const keys = allCategories(custom);
+ *  묶음 안에서는 기본 카테고리가 먼저, 추가 카테고리는 추가한 순서. 빈 묶음은 없다.
+ *  hidden은 사용자가 삭제한 기본 카테고리 — 목록에서 뺀다. */
+export function categoryGroups(
+  custom: CustomCategory[] = [], hidden: string[] = [],
+): { label: string; keys: string[] }[] {
+  const keys = allCategories(custom, hidden);
   return [
     { label: COST_TYPE_LABELS.variable, keys: keys.filter((k) => costType(k, custom) === "variable") },
     { label: COST_TYPE_LABELS.fixed, keys: keys.filter((k) => costType(k, custom) === "fixed") },
@@ -81,9 +84,12 @@ export function categoryNames(custom: CustomCategory[]): CategoryNames {
   return Object.fromEntries(custom.map((c) => [c.key, c.name]));
 }
 
-/** 고를 수 있는 전체 카테고리 키: 기본 + 추가(추가한 순서). */
-export function allCategories(custom: CustomCategory[] = []): string[] {
-  return [...BUILTIN_CATEGORIES, ...custom.map((c) => c.key)];
+/** 고를 수 있는 전체 카테고리 키: 기본(삭제한 것 제외) + 추가(추가한 순서). */
+export function allCategories(custom: CustomCategory[] = [], hidden: string[] = []): string[] {
+  return [
+    ...BUILTIN_CATEGORIES.filter((k) => !hidden.includes(k)),
+    ...custom.map((c) => c.key),
+  ];
 }
 
 /** names는 추가 카테고리 이름(useCustomCategories). 이름을 모르는 추가 카테고리는
@@ -109,8 +115,13 @@ export const BUDGETABLE_CATEGORIES = Object.keys(CATEGORY_LABELS).filter(
   (k) => !NON_SPENDING_CATEGORIES.includes(k),
 );
 
-export function budgetableCategories(custom: CustomCategory[] = []): string[] {
-  return [...BUDGETABLE_CATEGORIES, ...custom.map((c) => c.key)];
+export function budgetableCategories(
+  custom: CustomCategory[] = [], hidden: string[] = [],
+): string[] {
+  return [
+    ...BUDGETABLE_CATEGORIES.filter((k) => !hidden.includes(k)),
+    ...custom.map((c) => c.key),
+  ];
 }
 
 export function budgetLabel(key: string, names: CategoryNames = {}): string {

@@ -25,6 +25,7 @@ import {
   usePaymentMethods,
   usePaymentMethodOverride,
   useCustomCategories,
+  useBuiltinCategories,
   useCreateCategory,
 } from "../lib/queries";
 
@@ -66,6 +67,7 @@ export function AppPage() {
   const paymentOverride = usePaymentMethodOverride();
   const paymentMethodsQ = usePaymentMethods();
   const customCategories = useCustomCategories();
+  const { hidden: hiddenCategories } = useBuiltinCategories();
   // 결제수단: 이름 맵, 칩에서 고를 수 있는 값, 필터에 보일 값(실제로 쓰인 것만).
   const payment = useMemo(() => {
     const rows = paymentMethodsQ.data ?? [];
@@ -150,6 +152,7 @@ export function AppPage() {
         setPaymentMethod={setPaymentMethod}
         paymentOptions={payment.filterOptions}
         customCategories={customCategories.list}
+        hiddenCategories={hiddenCategories}
         onManageCategories={() => setManagingCategories(true)}
         leading={
           <Button
@@ -192,6 +195,7 @@ export function AppPage() {
               items={txns}
               truncated={hasMore}
               customCategories={customCategories.list}
+              hiddenCategories={hiddenCategories}
               onCategoryChange={changeCategory}
               onCategoryCreate={createAndAssignCategory}
               onDelete={(id) => deleteTxn.mutate(id)}
