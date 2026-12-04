@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BUILTIN_CATEGORIES, CATEGORY_NAME_MAX_LENGTH, COST_TYPE_LABELS, categoryErrorMessage,
-  categoryLabel, costType, type CostType,
+  categoryKind, categoryLabel, KIND_LABELS, type CategoryKind, type CostType,
 } from "../lib/categories";
 import {
   qk, useBuiltinCategories, useCreateCategory, useCustomCategories, useDeleteCategory,
@@ -25,10 +25,11 @@ type Row = {
 
 const OTHER: Record<CostType, CostType> = { fixed: "variable", variable: "fixed" };
 
-/** 카테고리 관리 팝업. 변동비·고정비 두 칸에 기본 카테고리와 추가 카테고리를 함께 보여준다.
+/** 카테고리 관리 팝업. 지출은 변동비·고정비 두 칸, 그 아래 수입과 합계 제외.
+ *  지출 두 칸에 기본 카테고리와 추가 카테고리를 함께 보여준다.
  *  - 어느 칸에서 추가하느냐가 곧 고정비/변동비다.
  *  - 추가 카테고리: 이름 변경, 반대 칸으로 옮기기, 삭제.
- *  - 기본 카테고리: 삭제(미분류·저축·수입·이체 제외)와 되살리기.
+ *  - 기본 카테고리: 삭제(미분류·받은 돈·카드대금·내 계좌 이체 제외)와 되살리기.
  *  여는 버튼은 카테고리 필터 안에 있다(FilterBar의 "카테고리 추가·관리"). */
 export function CategoryManager({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
@@ -76,8 +77,8 @@ export function CategoryManager({ open, onClose }: { open: boolean; onClose: () 
   const customRows: Row[] = list.map((c) => ({
     key: c.key, name: c.name, custom: true, deletable: true, count: c.count ?? 0,
   }));
-  const rowsOf = (type: CostType | null) =>
-    [...builtinRows, ...customRows].filter((r) => costType(r.key, list) === type);
+  const rowsOf = (kind: CategoryKind) =>
+    [...builtinRows, ...customRows].filter((r) => categoryKind(r.key, list) === kind);
   const hiddenKeys = BUILTIN_CATEGORIES.filter((key) => info[key]?.hidden);
 
   function submitNew(e: FormEvent, type: CostType) {
@@ -184,10 +185,11 @@ export function CategoryManager({ open, onClose }: { open: boolean; onClose: () 
 
   return (
     <Dialog open={open} title="카테고리 관리" onClose={close} className="max-w-2xl">
+      <h3 className="mb-2 text-sm text-label-strong">지출</h3>
       <div className="grid gap-6 sm:grid-cols-2">
         {(["variable", "fixed"] as const).map((type) => (
           <section key={type} aria-label={COST_TYPE_LABELS[type]} className="space-y-2">
-            <h3 className="text-xs text-label-alt">{COST_TYPE_LABELS[type]}</h3>
+            <h4 className="text-xs text-label-alt">{COST_TYPE_LABELS[type]}</h4>
             <ul className="text-sm space-y-2">
               {rowsOf(type).map((r) => <li key={r.key}>{renderRow(r, type)}</li>)}
             </ul>
@@ -213,12 +215,25 @@ export function CategoryManager({ open, onClose }: { open: boolean; onClose: () 
         ))}
       </div>
 
-      <section aria-label="기타" className="mt-5 border-t border-line pt-3 space-y-2">
-        <h3 className="text-xs text-label-alt">기타 (지출 아님)</h3>
-        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          {rowsOf(null).map((r) => <li key={r.key}>{renderRow(r, null)}</li>)}
-        </ul>
-      </section>
+      {(["income", "excluded"] as const).map((kind) => (
+        <section
+          key={kind}
+          aria-label={KIND_LABELS[kind]}
+          className="mt-5 border-t border-line pt-3 space-y-2"
+        >
+          <h3 className="text-sm text-label-strong">
+            {KIND_LABELS[kind]}
+            {kind === "excluded" && (
+              <span className="ml-2 text-xs text-label-alt">
+                두 번 집계되는 돈 — 지출·수입 합계에 넣지 않습니다
+              </span>
+            )}
+          </h3>
+          <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+            {rowsOf(kind).map((r) => <li key={r.key}>{renderRow(r, null)}</li>)}
+          </ul>
+        </section>
+      ))}
 
       {hiddenKeys.length > 0 && (
         <section aria-label="삭제한 기본 카테고리" className="mt-4 border-t border-line pt-3 space-y-2">
@@ -242,7 +257,7 @@ export function CategoryManager({ open, onClose }: { open: boolean; onClose: () 
       )}
 
       <p className="mt-4 text-xs text-label-alt">
-        추가한 카테고리는 거래에서 직접 지정합니다. 미분류·저축·수입·이체는 삭제할 수 없습니다.
+        추가한 카테고리는 거래에서 직접 지정합니다. 미분류·받은 돈·카드대금·내 계좌 이체는 삭제할 수 없습니다.
       </p>
       {error && <ErrorText>{categoryErrorMessage(error)}</ErrorText>}
     </Dialog>

@@ -183,8 +183,8 @@ describe("AppPage", () => {
   it("offers 더 보기 when a full page came back, and asks for the next page", async () => {
     const row = (i: number) => ({
       id: `t${i}`, txn_date: "2026-04-01", txn_time: null, amount: "1000",
-      merchant_raw: `가게${i}`, category: "etc", auto_category: "etc",
-      user_category_override: null, effective_category: "etc",
+      merchant_raw: `가게${i}`, category: "shopping", auto_category: "shopping",
+      user_category_override: null, effective_category: "shopping",
     });
     fetchTransactionsMock.mockResolvedValue(Array.from({ length: 200 }, (_, i) => row(i)));
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
@@ -199,8 +199,8 @@ describe("AppPage", () => {
   it("hides 더 보기 when everything is already shown", async () => {
     fetchTransactionsMock.mockResolvedValue([{
       id: "t1", txn_date: "2026-04-01", txn_time: null, amount: "1000",
-      merchant_raw: "가게", category: "etc", auto_category: "etc",
-      user_category_override: null, effective_category: "etc",
+      merchant_raw: "가게", category: "shopping", auto_category: "shopping",
+      user_category_override: null, effective_category: "shopping",
     }]);
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
     expect(await screen.findByText("1건 표시 중")).toBeInTheDocument();

@@ -4,8 +4,8 @@ import { api, fetchTransactions, type TransactionRow } from "./api";
 function rows(n: number, from = 0): TransactionRow[] {
   return Array.from({ length: n }, (_, i) => ({
     id: `t${from + i}`, txn_date: "2026-04-01", txn_time: null, amount: "1000",
-    merchant_raw: "가게", category: "etc", auto_category: "etc",
-    user_category_override: null, effective_category: "etc",
+    merchant_raw: "가게", category: "shopping", auto_category: "shopping",
+    user_category_override: null, effective_category: "shopping",
   }));
 }
 

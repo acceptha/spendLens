@@ -46,6 +46,8 @@ describe("custom categories", () => {
   it("lets custom categories take a budget, unlike income/transfer/savings", () => {
     const keys = budgetableCategories(CUSTOM);
     expect(keys).toEqual(expect.arrayContaining(["snack", ...CUSTOM.map((c) => c.key)]));
-    for (const k of ["income", "transfer", "savings"]) expect(keys).not.toContain(k);
+    for (const k of ["salary", "received", "card_payment", "own_transfer"]) expect(keys).not.toContain(k);
+    expect(keys).toContain("savings");   // 저축은 고정비 지출
+    expect(keys).toContain("sent");
   });
 });

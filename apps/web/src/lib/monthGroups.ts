@@ -1,15 +1,17 @@
 import type { TransactionRow } from "./api";
 
-/** 지출 집계에서 빠지는 카테고리 — 서버 NON_SPENDING_CATEGORIES와 동일. */
-const NON_SPENDING = ["transfer", "savings"];
+import { EXCLUDED_CATEGORIES } from "./categories";
+
+/** 지출·수입 합계에서 빠지는 카테고리(카드대금·내 계좌 이체) — 서버 NON_SPENDING_CATEGORIES와 동일. */
+const NON_SPENDING = EXCLUDED_CATEGORIES;
 
 export type MonthGroup = {
   /** "2026-12" */
   month: string;
   items: TransactionRow[];
-  /** 그 달 지출(취소 상계, 이체·저축 제외) — 서버 SPEND_SQL과 같은 기준. */
+  /** 그 달 지출(취소 상계, 카드대금·내 계좌 이체 제외) — 서버 SPEND_SQL과 같은 기준. */
   expense: number;
-  /** 그 달 수입(이체 제외) — 서버 INCOME_SQL과 같은 기준. */
+  /** 그 달 수입(카드대금·내 계좌 이체 제외) — 서버 INCOME_SQL과 같은 기준. */
   income: number;
 };
 
@@ -36,7 +38,7 @@ export function groupByMonth(items: TransactionRow[]): MonthGroup[] {
     if ((amount > 0 || t.is_canceled) && !NON_SPENDING.includes(t.effective_category)) {
       g.expense += amount;
     }
-    if (isIncome(t) && t.effective_category !== "transfer") {
+    if (isIncome(t) && !NON_SPENDING.includes(t.effective_category)) {
       g.income += -amount;
     }
   }

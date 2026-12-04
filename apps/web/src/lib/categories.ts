@@ -4,6 +4,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   telecom: "통신",
   insurance: "보험",
   subscription: "구독",
+  savings: "저축",
   food: "식비",
   snack: "간식",
   groceries: "장보기",
@@ -11,30 +12,46 @@ export const CATEGORY_LABELS: Record<string, string> = {
   health: "의료",
   entertainment: "여가",
   shopping: "쇼핑",
-  savings: "저축",
-  income: "수입",
-  transfer: "이체",
-  etc: "기타",
+  sent: "보낸 돈",
   unknown: "미분류",
+  salary: "월급",
+  allowance: "용돈",
+  side_income: "부수입",
+  received: "받은 돈",
+  card_payment: "카드대금",
+  own_transfer: "내 계좌 이체",
 };
 
 /** 기본 카테고리 — 고르는 목록(칩·필터·직접 입력)에 나오는 순서.
- *  자주 고르는 변동비가 먼저, 그다음 고정비, 지출 집계 밖(저축·수입·이체)이 마지막. */
+ *  자주 고르는 지출(변동비 → 고정비)이 먼저, 그다음 수입, 합계 제외가 마지막. */
 export const BUILTIN_CATEGORIES = [
   "food", "snack", "groceries", "transport", "health",
-  "entertainment", "shopping", "etc", "unknown",
-  "housing", "telecom", "insurance", "subscription",
-  "savings", "income", "transfer",
+  "entertainment", "shopping", "sent", "unknown",
+  "housing", "telecom", "insurance", "subscription", "savings",
+  "salary", "allowance", "side_income", "received",
+  "card_payment", "own_transfer",
 ] as const;
 
 /** 고정비/변동비 — 카테고리가 정한다(거래마다 따로 지정하지 않는다). */
 export type CostType = "fixed" | "variable";
 export const COST_TYPE_LABELS: Record<CostType, string> = { fixed: "고정비", variable: "변동비" };
 
+/** 카테고리의 큰 갈래: 수입 / 지출(변동비·고정비) / 합계 제외. */
+export type CategoryKind = CostType | "income" | "excluded";
+/** 고르는 목록의 묶음 제목. */
+export const KIND_LABELS: Record<CategoryKind, string> = {
+  variable: "지출 · 변동비",
+  fixed: "지출 · 고정비",
+  income: "수입",
+  excluded: "합계 제외",
+};
+
 /** 고정비인 기본 카테고리 (서버 app/categorization/cost_type.py와 같은 값). 나머지 지출 카테고리는 변동비. */
-export const FIXED_CATEGORIES = ["housing", "telecom", "insurance", "subscription"];
-/** 지출 집계에서 빠지는 카테고리 — 고정비도 변동비도 아니다. */
-const NON_SPENDING_CATEGORIES = ["income", "transfer", "savings"];
+export const FIXED_CATEGORIES = ["housing", "telecom", "insurance", "subscription", "savings"];
+/** 수입 카테고리 (서버 INCOME_CATEGORIES). */
+export const INCOME_CATEGORIES = ["salary", "allowance", "side_income", "received"];
+/** 두 번 집계되는 돈 — 지출·수입 합계에서 뺀다 (서버 NON_SPENDING_CATEGORIES). */
+export const EXCLUDED_CATEGORIES = ["card_payment", "own_transfer"];
 
 /** 사용자가 추가한 카테고리. key는 서버가 만든 'custom:<12 hex>'.
  *  cost_type은 만들 때 사용자가 고른다(없으면 변동비). */
@@ -48,25 +65,34 @@ export function isCustomCategory(key: string): boolean {
   return key.startsWith("custom:");
 }
 
-/** 카테고리의 고정비/변동비. 지출이 아닌 카테고리(수입·이체·저축)는 null. */
-export function costType(key: string, custom: CustomCategory[] = []): CostType | null {
-  if (NON_SPENDING_CATEGORIES.includes(key)) return null;
+/** 카테고리의 큰 갈래. 추가 카테고리는 모두 지출이고 고정비/변동비를 사용자가 고른다. */
+export function categoryKind(key: string, custom: CustomCategory[] = []): CategoryKind {
+  if (INCOME_CATEGORIES.includes(key)) return "income";
+  if (EXCLUDED_CATEGORIES.includes(key)) return "excluded";
   if (FIXED_CATEGORIES.includes(key)) return "fixed";
   return custom.find((c) => c.key === key)?.cost_type ?? "variable";
 }
 
-/** 고르는 목록(칩·필터)을 변동비 / 고정비 / 기타(지출 아님)로 묶는다.
- *  묶음 안에서는 기본 카테고리가 먼저, 추가 카테고리는 추가한 순서. 빈 묶음은 없다.
+/** 카테고리의 고정비/변동비. 지출이 아닌 카테고리(수입, 합계 제외)는 null. */
+export function costType(key: string, custom: CustomCategory[] = []): CostType | null {
+  const kind = categoryKind(key, custom);
+  return kind === "fixed" || kind === "variable" ? kind : null;
+}
+
+const KIND_ORDER: CategoryKind[] = ["variable", "fixed", "income", "excluded"];
+
+/** 고르는 목록(칩·필터)을 지출 · 변동비 / 지출 · 고정비 / 수입 / 합계 제외로 묶는다.
+ *  묶음 안에서는 기본 카테고리가 먼저, 추가 카테고리는 추가한 순서. 빈 묶음은 뺀다.
  *  hidden은 사용자가 삭제한 기본 카테고리 — 목록에서 뺀다. */
 export function categoryGroups(
   custom: CustomCategory[] = [], hidden: string[] = [],
-): { label: string; keys: string[] }[] {
+): { kind: CategoryKind; label: string; keys: string[] }[] {
   const keys = allCategories(custom, hidden);
-  return [
-    { label: COST_TYPE_LABELS.variable, keys: keys.filter((k) => costType(k, custom) === "variable") },
-    { label: COST_TYPE_LABELS.fixed, keys: keys.filter((k) => costType(k, custom) === "fixed") },
-    { label: "기타", keys: keys.filter((k) => costType(k, custom) === null) },
-  ];
+  return KIND_ORDER
+    .map((kind) => ({
+      kind, label: KIND_LABELS[kind], keys: keys.filter((k) => categoryKind(k, custom) === kind),
+    }))
+    .filter((g) => g.keys.length > 0);
 }
 
 /** 카테고리 추가·수정 요청이 실패한 이유를 사용자에게 보여줄 문장으로. */
@@ -109,10 +135,10 @@ export function categoryKey(label: string, names: CategoryNames = {}): string {
 
 export const TOTAL_KEY = "_total";
 
-/** 예산을 걸 수 있는 기본 카테고리 — 지출 집계에서 빠지는 수입·이체·저축 제외 (서버와 동일).
+/** 예산을 걸 수 있는 기본 카테고리 — 수입과 합계 제외(카드대금·내 계좌 이체)는 뺀다 (서버와 동일).
  *  추가 카테고리는 모두 지출 카테고리라 예산을 걸 수 있다(budgetableCategories). */
 export const BUDGETABLE_CATEGORIES = Object.keys(CATEGORY_LABELS).filter(
-  (k) => !NON_SPENDING_CATEGORIES.includes(k),
+  (k) => !INCOME_CATEGORIES.includes(k) && !EXCLUDED_CATEGORIES.includes(k),
 );
 
 export function budgetableCategories(

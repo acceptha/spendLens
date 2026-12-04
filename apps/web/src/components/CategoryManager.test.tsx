@@ -16,7 +16,7 @@ import { BUILTIN_CATEGORIES } from "../lib/categories";
 
 const PET = { key: "custom:aaaaaaaaaaaa", name: "반려동물", cost_type: "variable", count: 12 };
 const GYM = { key: "custom:bbbbbbbbbbbb", name: "헬스장", cost_type: "fixed", count: 0 };
-const PROTECTED = ["unknown", "savings", "income", "transfer"];
+const PROTECTED = ["unknown", "received", "card_payment", "own_transfer"];
 
 function builtin(over: Record<string, { hidden?: boolean; count?: number }> = {}) {
   return BUILTIN_CATEGORIES.map((key) => ({
@@ -59,10 +59,11 @@ describe("CategoryManager", () => {
     await screen.findByText("반려동물");
     await screen.findByText("56건");
     expect(names("변동비").map((t) => t?.replace(/\d+건.*|이름.*|삭제$/g, ""))).toEqual([
-      "식비", "간식", "장보기", "교통", "의료", "여가", "쇼핑", "기타", "미분류", "반려동물"]);
+      "식비", "간식", "장보기", "교통", "의료", "여가", "쇼핑", "보낸 돈", "미분류", "반려동물"]);
     expect(names("고정비").map((t) => t?.replace(/\d+건.*|이름.*|삭제$/g, ""))).toEqual([
-      "주거", "통신", "보험", "구독", "헬스장"]);
-    expect(names("기타")).toEqual(["저축", "수입", "이체"]);
+      "주거", "통신", "보험", "구독", "저축", "헬스장"]);
+    expect(names("수입").map((t) => t?.replace(/삭제$/, ""))).toEqual(["월급", "용돈", "부수입", "받은 돈"]);
+    expect(names("합계 제외")).toEqual(["카드대금", "내 계좌 이체"]);
     expect(screen.getByText("12건")).toBeInTheDocument();
   });
 
@@ -138,7 +139,7 @@ describe("CategoryManager", () => {
     openManager();
     await screen.findByRole("button", { name: "간식 삭제" });
     expect(screen.queryByRole("button", { name: "간식 이름 변경" })).toBeNull();
-    for (const name of ["미분류", "저축", "수입", "이체"]) {
+    for (const name of ["미분류", "받은 돈", "카드대금", "내 계좌 이체"]) {
       expect(screen.queryByRole("button", { name: `${name} 삭제` })).toBeNull();
     }
   });

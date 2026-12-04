@@ -184,8 +184,9 @@ describe("FilterBar", () => {
     const labels = (group: string) =>
       Array.from(screen.getByRole("group", { name: group }).querySelectorAll("label"))
         .map((l) => l.textContent);
-    expect(labels("고정비")).toEqual(["주거", "통신", "보험", "구독", "헬스장"]);
-    expect(labels("변동비")).toContain("식비");
-    expect(labels("기타")).toEqual(["저축", "수입", "이체"]);
+    expect(labels("지출 · 고정비")).toEqual(["주거", "통신", "보험", "구독", "저축", "헬스장"]);
+    expect(labels("지출 · 변동비")).toContain("식비");
+    expect(labels("수입")).toEqual(["월급", "용돈", "부수입", "받은 돈"]);
+    expect(labels("합계 제외")).toEqual(["카드대금", "내 계좌 이체"]);
   });
 });

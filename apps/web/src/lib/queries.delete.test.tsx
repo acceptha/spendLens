@@ -20,7 +20,7 @@ const FILTERS: TxnFilters = { limit: 200 };
 function row(id: string): TransactionRow {
   return {
     id, txn_date: "2026-05-01", txn_time: null, amount: "1000", merchant_raw: "M",
-    category: "etc", auto_category: "etc", user_category_override: null, effective_category: "etc",
+    category: "shopping", auto_category: "shopping", user_category_override: null, effective_category: "shopping",
   };
 }
 function ctx() {

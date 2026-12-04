@@ -60,9 +60,9 @@ describe("CategoryChip", () => {
     const onChange = vi.fn();
     const custom = [{ key: "custom:aaaaaaaaaaaa", name: "반려동물" }];
     const { rerender } = render(
-      <CategoryChip effective="etc" isOverridden={false} onChange={onChange} custom={custom} />,
+      <CategoryChip effective="shopping" isOverridden={false} onChange={onChange} custom={custom} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "카테고리: 기타" }));
+    fireEvent.click(screen.getByRole("button", { name: "카테고리: 쇼핑" }));
     fireEvent.click(screen.getByRole("button", { name: /반려동물/ }));
     expect(onChange).toHaveBeenCalledWith("custom:aaaaaaaaaaaa");
 
@@ -103,10 +103,11 @@ describe("CategoryChip", () => {
     const labels = (group: string) =>
       within(screen.getByRole("group", { name: group })).getAllByRole("button")
         .map((b) => b.textContent?.replace("✓ ", ""));
-    expect(labels("변동비")).toEqual([
-      "식비", "간식", "장보기", "교통", "의료", "여가", "쇼핑", "기타", "미분류", "반려동물"]);
-    expect(labels("고정비")).toEqual(["주거", "통신", "보험", "구독", "헬스장"]);
-    expect(labels("기타")).toEqual(["저축", "수입", "이체"]);
+    expect(labels("지출 · 변동비")).toEqual([
+      "식비", "간식", "장보기", "교통", "의료", "여가", "쇼핑", "보낸 돈", "미분류", "반려동물"]);
+    expect(labels("지출 · 고정비")).toEqual(["주거", "통신", "보험", "구독", "저축", "헬스장"]);
+    expect(labels("수입")).toEqual(["월급", "용돈", "부수입", "받은 돈"]);
+    expect(labels("합계 제외")).toEqual(["카드대금", "내 계좌 이체"]);
   });
 
   it("has no way to add a category unless the parent supports it", () => {
@@ -118,8 +119,8 @@ describe("CategoryChip", () => {
   it("creates a new category from the list with a trimmed name and the chosen cost type", async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     const onChange = vi.fn();
-    render(<CategoryChip effective="etc" isOverridden={false} onChange={onChange} onCreate={onCreate} />);
-    fireEvent.click(screen.getByRole("button", { name: "카테고리: 기타" }));
+    render(<CategoryChip effective="shopping" isOverridden={false} onChange={onChange} onCreate={onCreate} />);
+    fireEvent.click(screen.getByRole("button", { name: "카테고리: 쇼핑" }));
     fireEvent.click(screen.getByRole("button", { name: "+ 새 카테고리" }));
     expect(screen.getByRole("button", { name: "추가" })).toBeDisabled();   // 이름이 비어 있다
     fireEvent.change(screen.getByLabelText("새 카테고리 이름"), { target: { value: "  헬스장 " } });
@@ -134,8 +135,8 @@ describe("CategoryChip", () => {
   it("keeps the form open and explains why when creating fails", async () => {
     const onCreate = vi.fn().mockRejectedValue(
       { response: { status: 409, data: { detail: "DUPLICATE_CATEGORY_NAME" } } });
-    render(<CategoryChip effective="etc" isOverridden={false} onChange={() => {}} onCreate={onCreate} />);
-    fireEvent.click(screen.getByRole("button", { name: "카테고리: 기타" }));
+    render(<CategoryChip effective="shopping" isOverridden={false} onChange={() => {}} onCreate={onCreate} />);
+    fireEvent.click(screen.getByRole("button", { name: "카테고리: 쇼핑" }));
     fireEvent.click(screen.getByRole("button", { name: "+ 새 카테고리" }));
     fireEvent.change(screen.getByLabelText("새 카테고리 이름"), { target: { value: "쇼핑" } });
     fireEvent.click(screen.getByRole("button", { name: "추가" }));

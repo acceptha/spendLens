@@ -46,10 +46,10 @@ describe("ManualEntryForm", () => {
     fireEvent.change(screen.getByLabelText("날짜"), { target: { value: "2026-10-01" } });
     fireEvent.change(screen.getByLabelText("금액"), { target: { value: "50000" } });
     fireEvent.change(screen.getByLabelText("내용"), { target: { value: "용돈" } });
-    fireEvent.change(screen.getByLabelText("카테고리"), { target: { value: "etc" } });
+    fireEvent.change(screen.getByLabelText("카테고리"), { target: { value: "allowance" } });
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     await waitFor(() => expect(createMock).toHaveBeenCalledWith({
-      kind: "income", txn_date: "2026-10-01", amount: 50000, merchant: "용돈", category: "etc",
+      kind: "income", txn_date: "2026-10-01", amount: 50000, merchant: "용돈", category: "allowance",
       payment_method: "cash",
     }));
   });

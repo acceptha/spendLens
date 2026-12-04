@@ -350,7 +350,7 @@ export type ManualTransactionInput = {
   txn_date: string;
   amount: number;
   merchant: string;
-  category: string | null; // null = 자동(지출: 자동 분류, 수입: income)
+  category: string | null; // null = 자동(지출: 자동 분류, 수입: 월급·용돈으로 보이면 그것, 아니면 받은 돈)
   payment_method?: string | null; // 생략·null = 미지정
 };
 

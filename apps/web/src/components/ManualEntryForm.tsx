@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { allCategories, categoryLabel } from "../lib/categories";
+import { allCategories, categoryKind, categoryLabel } from "../lib/categories";
 import { todayKST } from "../lib/month";
 import { paymentLabel, paymentOptions } from "../lib/paymentMethods";
 import {
@@ -56,11 +56,11 @@ export function ManualEntryForm({ open, onClose }: { open: boolean; onClose: () 
     >
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-sm flex items-center gap-1">
-          <input type="radio" name="kind" checked={kind === "expense"} onChange={() => setKind("expense")} />
+          <input type="radio" name="kind" checked={kind === "expense"} onChange={() => { setKind("expense"); setCategory(""); }} />
           지출
         </label>
         <label className="text-sm flex items-center gap-1">
-          <input type="radio" name="kind" checked={kind === "income"} onChange={() => setKind("income")} />
+          <input type="radio" name="kind" checked={kind === "income"} onChange={() => { setKind("income"); setCategory(""); }} />
           수입
         </label>
         <TextField aria-label="날짜" type="date" value={date} max={todayKST()}
@@ -71,7 +71,10 @@ export function ManualEntryForm({ open, onClose }: { open: boolean; onClose: () 
           onChange={(e) => setMerchant(e.target.value)} className="flex-1 min-w-[140px]" />
         <Select aria-label="카테고리" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">자동</option>
-          {allCategories(custom.list, hidden).map((c) => (
+          {/* 수입이면 수입 카테고리만, 지출이면 그 밖의 카테고리만 고른다. */}
+          {allCategories(custom.list, hidden)
+            .filter((c) => (categoryKind(c, custom.list) === "income") === (kind === "income"))
+            .map((c) => (
             <option key={c} value={c}>{categoryLabel(c, custom.names)}</option>
           ))}
         </Select>

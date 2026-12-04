@@ -59,7 +59,7 @@ describe("useCategoryOverride", () => {
 
   it("invalidates transactions only after the last concurrent mutation settles", async () => {
     const { client, wrapper } = ctx();
-    client.setQueryData(qk.transactions(FILTERS), [row("t1", "snack"), row("t2", "etc")]);
+    client.setQueryData(qk.transactions(FILTERS), [row("t1", "snack"), row("t2", "shopping")]);
     const invalidateSpy = vi.spyOn(client, "invalidateQueries");
 
     let res1!: () => void, res2!: () => void;

@@ -85,7 +85,7 @@ export function TransactionList({
     const income = isIncome(t);
     const amount = Number(t.amount);
     const newDay = !prev || prev.txn_date !== t.txn_date;
-    // 고정비/변동비는 카테고리가 정한다 — 바꾸려면 카테고리를 바꾼다. 수입·이체·저축은 표시 없음.
+    // 고정비/변동비는 카테고리가 정한다 — 바꾸려면 카테고리를 바꾼다. 수입과 합계 제외 카테고리는 표시 없음.
     const cost = costType(t.effective_category ?? t.category, customCategories);
     return (
       <tr key={t.id} role="row" className={ROW_CLS}>
