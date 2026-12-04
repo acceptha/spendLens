@@ -46,6 +46,11 @@ export const KIND_LABELS: Record<CategoryKind, string> = {
   excluded: "합계 제외",
 };
 
+/** 거래 한 줄에 붙는 대분류 이름. */
+export const KIND_SHORT_LABELS: Record<CategoryKind, string> = {
+  variable: "변동비", fixed: "고정비", income: "수입", excluded: "합계 제외",
+};
+
 /** 고정비인 기본 카테고리 (서버 app/categorization/cost_type.py와 같은 값). 나머지 지출 카테고리는 변동비. */
 export const FIXED_CATEGORIES = ["housing", "telecom", "insurance", "subscription", "savings"];
 /** 수입 카테고리 (서버 INCOME_CATEGORIES). */

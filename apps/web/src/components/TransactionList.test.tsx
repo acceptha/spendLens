@@ -121,7 +121,8 @@ describe("TransactionList", () => {
     );
     const month = screen.getByRole("region", { name: "2026년 4월" });
     expect(within(month).getByText("지출 15,000원")).toBeInTheDocument();
-    expect(within(month).getByText("수입 +3,000,000원")).toBeInTheDocument(); // 이체 제외
+    expect(within(month).getByText("수입 +3,000,000원")).toBeInTheDocument(); // 내 계좌 이체 제외
+    expect(within(month).getByText("합계 +2,985,000원")).toBeInTheDocument();
     expect(within(month).getByText("+3,000,000원")).toBeInTheDocument(); // 월급 행
     expect(within(month).getByText("-5,000원")).toBeInTheDocument();
     expect(within(month).getByText("+70,000원")).toBeInTheDocument();
@@ -191,6 +192,7 @@ describe("TransactionList", () => {
     expect(cells[0]).toContain("변동비");
     expect(cells[1]).toContain("고정비");
     expect(cells[2]).toContain("고정비");   // 추가 카테고리는 사용자가 고른 값
-    expect(cells[3]).not.toMatch(/고정비|변동비/);   // 수입은 지출이 아니다
+    expect(cells[3]).not.toMatch(/고정비|변동비/);
+    expect(cells[3]).toContain("수입");   // 수입은 지출이 아니다
   });
 });

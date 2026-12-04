@@ -3,7 +3,8 @@ import { CategoryChip } from "./CategoryChip";
 import { CategoryDot } from "./CategoryDot";
 import { PaymentChip } from "./PaymentChip";
 import {
-  categoryLabel, categoryNames, costType, COST_TYPE_LABELS, type CostType, type CustomCategory,
+  categoryKind, categoryLabel, categoryNames, KIND_SHORT_LABELS, type CostType,
+  type CustomCategory,
 } from "../lib/categories";
 import { groupByMonth, isIncome, type MonthGroup } from "../lib/monthGroups";
 import type { PaymentNames } from "../lib/paymentMethods";
@@ -50,6 +51,11 @@ function won(n: number): string {
   return `${n.toLocaleString()}원`;
 }
 
+/** 1500 → "+1,500원", -1500 → "−1,500원" */
+function signedWon(n: number): string {
+  return `${n < 0 ? "−" : "+"}${won(Math.abs(n))}`;
+}
+
 function MonthHeader({ group, partial }: { group: MonthGroup; partial: boolean }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-3 rounded-t-lg bg-surface-raised border-b border-line">
@@ -62,6 +68,9 @@ function MonthHeader({ group, partial }: { group: MonthGroup; partial: boolean }
             <span className="text-primary-label">{`수입 +${won(group.income)}`}</span>
           )}
           <span className="text-label-strong">{`지출 ${won(group.expense)}`}</span>
+          {group.income > 0 && (
+            <span className="text-label-alt">{`합계 ${signedWon(group.income - group.expense)}`}</span>
+          )}
         </span>
       )}
     </div>
@@ -85,8 +94,8 @@ export function TransactionList({
     const income = isIncome(t);
     const amount = Number(t.amount);
     const newDay = !prev || prev.txn_date !== t.txn_date;
-    // 고정비/변동비는 카테고리가 정한다 — 바꾸려면 카테고리를 바꾼다. 수입과 합계 제외 카테고리는 표시 없음.
-    const cost = costType(t.effective_category ?? t.category, customCategories);
+    // 대분류(수입 / 변동비 / 고정비 / 합계 제외)는 카테고리가 정한다 — 바꾸려면 카테고리를 바꾼다.
+    const kind = categoryKind(t.effective_category ?? t.category, customCategories);
     return (
       <tr key={t.id} role="row" className={ROW_CLS}>
         <td role="cell" className={`${CELL_CLS} col-start-1 row-start-1 whitespace-nowrap tabular-nums`}>
@@ -114,7 +123,9 @@ export function TransactionList({
           )}
         </td>
         <td role="cell" className={`${CELL_CLS} col-start-2 row-start-2 text-xs text-label-alt`}>
-          <span className="flex flex-wrap items-center gap-2">
+          {/* 윗줄 대분류, 아랫줄 카테고리. */}
+          <span className="flex flex-col items-start gap-1">
+            <span className="whitespace-nowrap">{KIND_SHORT_LABELS[kind]}</span>
             {onCategoryChange ? (
               <CategoryChip
                 effective={t.effective_category}
@@ -129,11 +140,6 @@ export function TransactionList({
               <span className="inline-flex items-center gap-1.5">
                 <CategoryDot category={t.effective_category ?? t.category} custom={customCategories} />
                 <span>[{categoryLabel(t.effective_category ?? t.category, names)}]</span>
-              </span>
-            )}
-            {cost && (
-              <span className="px-1.5 rounded bg-surface-hover text-label-neutral whitespace-nowrap">
-                {COST_TYPE_LABELS[cost]}
               </span>
             )}
           </span>

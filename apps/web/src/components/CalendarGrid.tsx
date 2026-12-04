@@ -21,17 +21,24 @@ function dayLabel(date: string, bucket: DayBucket | undefined, isToday: boolean)
     parts.push("거래 없음");
   } else {
     parts.push(`지출 ${Number(bucket.expense).toLocaleString()}원`);
-    if (Number(bucket.income) > 0) parts.push(`수입 ${Number(bucket.income).toLocaleString()}원`);
+    if (Number(bucket.income) > 0) {
+      const net = Number(bucket.income) - Number(bucket.expense);
+      parts.push(`수입 ${Number(bucket.income).toLocaleString()}원`);
+      parts.push(`합계 ${net < 0 ? "−" : "+"}${Math.abs(net).toLocaleString()}원`);
+    }
   }
   return parts.join(", ");
 }
 
-/** 좁은 화면은 줄인 금액(265만), 넓은 화면은 전체 금액. 정확한 값은 버튼의 aria-label에 있다. */
-function Amount({ value, prefix = "" }: { value: string; prefix?: string }) {
+/** 부호를 붙인 금액. 좁은 화면은 줄인 금액(265만), 넓은 화면은 전체 금액.
+ *  정확한 값은 버튼의 aria-label에 있다. positive는 "들어온 돈"이라는 뜻(+), 아니면 나간 돈(−). */
+function Amount({ value, positive }: { value: number; positive: boolean }) {
+  const sign = positive ? "+" : "−";
+  const abs = Math.abs(value);
   return (
     <>
-      <span className="sm:hidden">{prefix}{formatCompactAmount(value)}</span>
-      <span className="hidden sm:inline">{prefix}{Number(value).toLocaleString()}</span>
+      <span className="sm:hidden">{sign}{formatCompactAmount(abs)}</span>
+      <span className="hidden sm:inline">{sign}{abs.toLocaleString()}</span>
     </>
   );
 }
@@ -52,7 +59,7 @@ export function CalendarGrid({ month, days, today, selected, onSelect }: Props) 
           {week.map((cell, di) => {
             const border = di < 6 ? "border-r border-line" : "";
             if (!cell) {
-              return <div key={di} className={`min-h-16 sm:min-h-20 bg-surface-raised ${border}`} />;
+              return <div key={di} className={`min-h-20 sm:min-h-24 bg-surface-raised ${border}`} />;
             }
             const bucket = byDate.get(cell.date);
             const isToday = cell.date === today;
@@ -67,7 +74,7 @@ export function CalendarGrid({ month, days, today, selected, onSelect }: Props) 
                 aria-label={dayLabel(cell.date, bucket, isToday)}
                 aria-pressed={isSelected}
                 aria-current={isToday ? "date" : undefined}
-                className={`min-h-16 sm:min-h-20 min-w-0 p-1 sm:p-1.5 flex flex-col text-left hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-label ${border} ${
+                className={`min-h-20 sm:min-h-24 min-w-0 p-1 sm:p-1.5 flex flex-col text-left hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-label ${border} ${
                   isSelected ? "bg-surface-hover ring-1 ring-inset ring-primary-label" : ""
                 }`}
               >
@@ -81,14 +88,21 @@ export function CalendarGrid({ month, days, today, selected, onSelect }: Props) 
                   {cell.day}
                 </span>
                 <span className="mt-auto w-full text-right text-[10px] sm:text-xs leading-4 tabular-nums whitespace-nowrap">
+                  {/* 색만으로 구분하지 않도록 수입은 +, 지출은 −를 붙인다. */}
                   {income > 0 && (
                     <span className="block text-primary-label">
-                      <Amount value={bucket!.income} prefix="+" />
+                      <Amount value={income} positive />
                     </span>
                   )}
                   {expense !== 0 && (
+                    // 환불만 있는 날은 지출이 음수 — 돌려받은 돈이라 +로 보여준다.
                     <span className="block text-label">
-                      <Amount value={bucket!.expense} />
+                      <Amount value={expense} positive={expense < 0} />
+                    </span>
+                  )}
+                  {income > 0 && expense !== 0 && (
+                    <span className="block text-label-alt">
+                      <Amount value={income - expense} positive={income - expense >= 0} />
                     </span>
                   )}
                 </span>
