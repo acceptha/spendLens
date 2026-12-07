@@ -217,7 +217,7 @@ async def by_cost_type(conn: asyncpg.Connection, user_id: UUID, month: str) -> l
         """,  # noqa: S608
         user_id, start, end, list(NON_SPENDING_CATEGORIES), list(FIXED_CATEGORIES),
     )
-    buckets = {
+    buckets: dict[str, dict] = {
         t: {"cost_type": t, "amount": Decimal(0), "count": 0, "categories": []}
         for t in (FIXED, VARIABLE)
     }

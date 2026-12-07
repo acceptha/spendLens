@@ -69,7 +69,7 @@ def build_insight(aggregates: dict) -> dict:
         })
 
     # saving_tip — 변동비 카테고리 중 최대 (고정비는 당장 줄이기 어렵다)
-    variable = next(
+    variable: list[dict] = next(
         (b["categories"] for b in aggregates.get("by_cost_type") or []
          if b["cost_type"] == VARIABLE),
         [],
