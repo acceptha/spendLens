@@ -20,6 +20,28 @@ export function isIncome(t: TransactionRow): boolean {
   return Number(t.amount) < 0 && !t.is_canceled;
 }
 
+export type DayGroup = {
+  /** "2026-12-03" */
+  date: string;
+  items: TransactionRow[];
+  /** 그날 지출·수입 — 월 합계와 같은 기준. */
+  expense: number;
+  income: number;
+};
+
+type Sums = { items: TransactionRow[]; expense: number; income: number };
+
+function add(g: Sums, t: TransactionRow) {
+  g.items.push(t);
+  const amount = Number(t.amount);
+  if ((amount > 0 || t.is_canceled) && !NON_SPENDING.includes(t.effective_category)) {
+    g.expense += amount;
+  }
+  if (isIncome(t) && !NON_SPENDING.includes(t.effective_category)) {
+    g.income += -amount;
+  }
+}
+
 /** 거래를 월별로 묶는다. 입력 순서를 유지하므로 최신순 목록이면 그룹도 최신순.
  *  합계는 넘겨받은 거래만 더한다 — 필터가 걸려 있으면 필터된 거래 기준. */
 export function groupByMonth(items: TransactionRow[]): MonthGroup[] {
@@ -33,14 +55,23 @@ export function groupByMonth(items: TransactionRow[]): MonthGroup[] {
       byMonth.set(month, g);
       groups.push(g);
     }
-    g.items.push(t);
-    const amount = Number(t.amount);
-    if ((amount > 0 || t.is_canceled) && !NON_SPENDING.includes(t.effective_category)) {
-      g.expense += amount;
+    add(g, t);
+  }
+  return groups;
+}
+
+/** 거래를 날짜별로 묶는다. 입력 순서를 유지한다. */
+export function groupByDay(items: TransactionRow[]): DayGroup[] {
+  const groups: DayGroup[] = [];
+  const byDate = new Map<string, DayGroup>();
+  for (const t of items) {
+    let g = byDate.get(t.txn_date);
+    if (!g) {
+      g = { date: t.txn_date, items: [], expense: 0, income: 0 };
+      byDate.set(t.txn_date, g);
+      groups.push(g);
     }
-    if (isIncome(t) && !NON_SPENDING.includes(t.effective_category)) {
-      g.income += -amount;
-    }
+    add(g, t);
   }
   return groups;
 }
