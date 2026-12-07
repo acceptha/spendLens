@@ -155,7 +155,7 @@ export function FilterBar({
               )}
               <span aria-hidden="true" className="ml-1.5 text-xs text-label-alt">▾</span>
             </summary>
-            <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded z-10 whitespace-nowrap">
+            <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line rounded shadow-xl z-10 whitespace-nowrap">
               <div className="p-2 max-h-64 overflow-y-auto">
               {categoryGroups(customCategories, hiddenCategories).map((g) => (
                 <div key={g.label} role="group" aria-label={g.label}>
@@ -201,7 +201,7 @@ export function FilterBar({
                 type="button"
                 onClick={() => toggleCategory(c)}
                 aria-label={`${categoryLabel(c, names)} 필터 빼기`}
-                className="inline-flex items-center gap-1.5 rounded border border-line px-2 py-0.5 text-xs text-label hover:border-line-emphasis hover:text-label-strong"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-raised px-2.5 py-1 text-xs text-label hover:border-line-emphasis hover:text-label-strong"
               >
                 <CategoryDot category={c} custom={customCategories} />
                 {categoryLabel(c, names)}

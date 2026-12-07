@@ -48,18 +48,17 @@ export function CalendarGrid({ month, days, today, selected, onSelect }: Props) 
   const weeks = calendarWeeks(month);
 
   return (
-    <div className="border border-line rounded overflow-hidden">
-      <div className="grid grid-cols-7 border-b border-line bg-surface-raised">
+    <div className="rounded-lg border border-line bg-surface-raised p-2 sm:p-3">
+      <div className="grid grid-cols-7 pb-1">
         {WEEKDAYS.map((w) => (
           <div key={w} className="py-1 text-center text-xs text-label-alt">{w}</div>
         ))}
       </div>
       {weeks.map((week, wi) => (
-        <div key={wi} className="grid grid-cols-7 border-b border-line last:border-b-0">
+        <div key={wi} className="grid grid-cols-7">
           {week.map((cell, di) => {
-            const border = di < 6 ? "border-r border-line" : "";
             if (!cell) {
-              return <div key={di} className={`min-h-20 sm:min-h-24 bg-surface-raised ${border}`} />;
+              return <div key={di} className="min-h-[4.5rem] sm:min-h-24" />;
             }
             const bucket = byDate.get(cell.date);
             const isToday = cell.date === today;
@@ -74,29 +73,32 @@ export function CalendarGrid({ month, days, today, selected, onSelect }: Props) 
                 aria-label={dayLabel(cell.date, bucket, isToday)}
                 aria-pressed={isSelected}
                 aria-current={isToday ? "date" : undefined}
-                className={`min-h-20 sm:min-h-24 min-w-0 p-1 sm:p-1.5 flex flex-col text-left hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-label ${border} ${
-                  isSelected ? "bg-surface-hover ring-1 ring-inset ring-primary-label" : ""
+                className={`min-h-[4.5rem] sm:min-h-24 min-w-0 p-1 flex flex-col items-center rounded hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-label ${
+                  isSelected ? "bg-primary-surface" : ""
                 }`}
               >
                 <span
-                  className={`text-xs sm:text-sm leading-5 ${
-                    isToday
-                      ? "self-start rounded-full bg-primary text-primary-on px-1.5"
-                      : "text-label-neutral"
+                  // 고른 날은 채운 동그라미, 오늘은 테두리 동그라미.
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs sm:text-sm ${
+                    isSelected
+                      ? "bg-primary text-primary-on font-bold"
+                      : isToday
+                        ? "border border-primary text-primary-label font-bold"
+                        : "text-label-neutral"
                   }`}
                 >
                   {cell.day}
                 </span>
-                <span className="mt-auto w-full text-right text-[10px] sm:text-xs leading-4 tabular-nums whitespace-nowrap">
+                <span className="mt-0.5 w-full text-center text-[10px] sm:text-xs leading-4 tabular-nums whitespace-nowrap">
                   {/* 색만으로 구분하지 않도록 수입은 +, 지출은 −를 붙인다. */}
                   {income > 0 && (
-                    <span className="block text-primary-label">
+                    <span className="block font-medium text-primary-label">
                       <Amount value={income} positive />
                     </span>
                   )}
                   {expense !== 0 && (
                     // 환불만 있는 날은 지출이 음수 — 돌려받은 돈이라 +로 보여준다.
-                    <span className="block text-label">
+                    <span className="block text-label-neutral">
                       <Amount value={expense} positive={expense < 0} />
                     </span>
                   )}

@@ -41,7 +41,7 @@ export function SignupPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-8">
       <form onSubmit={submit} className="w-full max-w-sm space-y-3">
-        <h2 className="text-2xl mb-2">회원가입</h2>
+        <h2 className="text-2xl font-bold text-label-strong mb-2">회원가입</h2>
         <TextField size="lg" className="w-full"
                type="email" placeholder="이메일" value={email}
                onChange={(e) => setEmail(e.target.value)} required />

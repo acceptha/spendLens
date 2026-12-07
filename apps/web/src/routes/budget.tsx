@@ -78,7 +78,7 @@ export function BudgetPage() {
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-8 space-y-4">
       <div className="flex items-center gap-3">
-        <h2 className="text-2xl">예산</h2>
+        <h2 className="text-2xl font-bold text-label-strong">예산</h2>
         <Select
           value={month}
           onChange={(e) => setParams({ month: e.target.value })}

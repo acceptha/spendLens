@@ -83,7 +83,7 @@ export function CategoryChip({
     <div ref={ref} className="relative inline-block">
       <button
         onClick={() => (open ? close() : setOpen(true))}
-        className="inline-flex items-center gap-1.5 rounded border border-line-strong bg-surface-raised px-2 py-0.5 text-xs text-label-strong hover:border-line-emphasis"
+        className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-raised px-2.5 py-0.5 text-xs text-label hover:border-line-emphasis"
         aria-label={`카테고리: ${categoryLabel(effective, names)}`}
       >
         <CategoryDot category={effective} custom={custom} />
@@ -91,7 +91,7 @@ export function CategoryChip({
         <span aria-hidden="true" className="text-label-alt">▾</span>
       </button>
       {open && (
-        <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded shadow-lg z-10">
+        <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line rounded shadow-xl z-10">
           <div className="max-h-60 overflow-y-auto overflow-x-hidden">
             {categoryGroups(custom, hidden).map((g) => (
               <div key={g.label} role="group" aria-label={g.label}>

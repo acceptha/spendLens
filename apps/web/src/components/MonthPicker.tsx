@@ -58,7 +58,7 @@ export function MonthPicker({ month, monthsWithData = [], onSelect }: Props) {
           onClick={toggle}
           aria-haspopup="dialog"
           aria-expanded={open}
-          className="rounded px-2 py-1 hover:bg-surface-hover"
+          className="inline-flex min-h-11 items-center rounded px-3 font-bold text-label-strong hover:bg-surface-hover"
         >
           {monthTitle(month)}
           <span aria-hidden="true" className="ml-1.5 text-sm text-label-alt">▾</span>
