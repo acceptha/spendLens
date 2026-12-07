@@ -59,29 +59,25 @@ function signedWon(n: number): string {
 
 const CARD_CLS = "rounded-lg border border-line bg-surface-raised";
 
-/** 그 달 요약 — 지출을 크게, 수입·합계는 아래 작은 칸에. */
+/** 그 달 머리글 — 달 이름이 제목이고, 수입·지출·합계는 옆에 본문 크기로 둔다. 좁으면 아래 줄로 내려간다. */
 function MonthSummary({ group, partial }: { group: MonthGroup; partial: boolean }) {
   return (
-    <div className={`${CARD_CLS} p-5 space-y-3`}>
-      <h3 className="text-sm text-label-alt">{monthTitle(group.month)}</h3>
+    <div className={`${CARD_CLS} flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3`}>
+      <h3 className="font-bold text-label-strong">{monthTitle(group.month)}</h3>
       {partial ? (
         <p className="text-xs text-label-alt">더 보기에 이어짐</p>
       ) : (
-        <>
-          <p className="text-2xl sm:text-3xl font-bold tracking-tight text-label-strong tabular-nums">
-            {`지출 ${won(group.expense)}`}
-          </p>
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums text-label-neutral">
           {group.income > 0 && (
-            <div className="flex gap-2 text-sm tabular-nums">
-              <span className="flex-1 rounded bg-primary-surface px-3 py-2 font-medium text-primary-label">
-                {`수입 +${won(group.income)}`}
-              </span>
-              <span className="flex-1 rounded bg-surface px-3 py-2 font-medium text-label">
-                {`합계 ${signedWon(group.income - group.expense)}`}
-              </span>
-            </div>
+            <span className="whitespace-nowrap text-primary-label">{`수입 +${won(group.income)}`}</span>
           )}
-        </>
+          <span className="whitespace-nowrap">{`지출 ${won(group.expense)}`}</span>
+          {group.income > 0 && (
+            <span className="whitespace-nowrap font-medium text-label-strong">
+              {`합계 ${signedWon(group.income - group.expense)}`}
+            </span>
+          )}
+        </p>
       )}
     </div>
   );
