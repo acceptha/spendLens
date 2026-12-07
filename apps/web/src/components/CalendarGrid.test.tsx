@@ -28,7 +28,7 @@ describe("CalendarGrid", () => {
   it("describes expense and income in the day's label", () => {
     renderGrid();
     expect(
-      screen.getByRole("button", { name: "9월 4일, 지출 156,000원, 수입 117,000원" }),
+      screen.getByRole("button", { name: "9월 4일, 지출 156,000원, 수입 117,000원, 합계 −39,000원" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "9월 5일, 거래 없음" })).toBeInTheDocument();
   });
@@ -37,7 +37,15 @@ describe("CalendarGrid", () => {
     renderGrid();
     const cell = screen.getByRole("button", { name: /9월 4일/ });
     expect(cell).toHaveTextContent("+117,000");
-    expect(cell).toHaveTextContent("156,000");
+    expect(cell).toHaveTextContent("−156,000");
+    expect(cell).toHaveTextContent("−39,000");   // 그날 합계
+  });
+
+  it("shows only the expense line on a day without income", () => {
+    renderGrid();
+    const cell = screen.getByRole("button", { name: /9월 17일/ });
+    expect(cell).toHaveTextContent("−2,650,000");
+    expect(cell).not.toHaveTextContent("+");
   });
 
   it("shows no amount for a day whose spending nets to zero", () => {

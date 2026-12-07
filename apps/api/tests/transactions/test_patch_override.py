@@ -106,7 +106,7 @@ async def test_patch_404_for_other_user_txn(test_db_pool):
         r = await ac.patch(
             f"/transactions/{txn_id}",
             headers={"Authorization": f"Bearer {token_b}"},
-            json={"category": "coffee"},
+            json={"category": "snack"},
         )
     assert r.status_code == 404
     assert r.json()["detail"] == "NOT_FOUND"
@@ -118,6 +118,6 @@ async def test_patch_404_for_unknown_id(test_db_pool):
         r = await ac.patch(
             f"/transactions/{uuid4()}",
             headers={"Authorization": f"Bearer {token}"},
-            json={"category": "coffee"},
+            json={"category": "snack"},
         )
     assert r.status_code == 404

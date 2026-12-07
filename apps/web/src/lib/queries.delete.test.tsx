@@ -8,9 +8,9 @@ import type { TransactionRow } from "./api";
 const { deleteMock } = vi.hoisted(() => ({ deleteMock: vi.fn() }));
 vi.mock("./api", () => ({
   fetchTransactions: vi.fn(), fetchMonths: vi.fn(), fetchSummary: vi.fn(),
-  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByEssential: vi.fn(),
+  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByCostType: vi.fn(),
   fetchTopMerchants: vi.fn(), fetchInsight: vi.fn(), generateInsight: vi.fn(),
-  patchCategory: vi.fn(), patchEssential: vi.fn(), deleteTransaction: deleteMock,
+  patchCategory: vi.fn(), deleteTransaction: deleteMock,
   api: { post: vi.fn() },
 }));
 
@@ -20,7 +20,7 @@ const FILTERS: TxnFilters = { limit: 200 };
 function row(id: string): TransactionRow {
   return {
     id, txn_date: "2026-05-01", txn_time: null, amount: "1000", merchant_raw: "M",
-    category: "etc", auto_category: "etc", user_category_override: null, effective_category: "etc",
+    category: "shopping", auto_category: "shopping", user_category_override: null, effective_category: "shopping",
   };
 }
 function ctx() {

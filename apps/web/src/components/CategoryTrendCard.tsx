@@ -35,7 +35,7 @@ export function CategoryTrendCard({ lastN = 6 }: { lastN?: number }) {
     <Card>
       <Title>카테고리별 추이</Title>
       <p className="text-xs text-label-alt mt-1">
-        {`카테고리를 골라 월별 지출을 비교합니다(최대 ${MAX_SELECTED}개). 취소는 차감, 이체·저축은 제외.`}
+        {`카테고리를 골라 월별 지출을 비교합니다(최대 ${MAX_SELECTED}개). 취소는 차감, 카드대금·내 계좌 이체은 제외.`}
       </p>
       {query.isError ? (
         <p className="mt-3 text-sm text-negative">추이를 불러오지 못했습니다.</p>

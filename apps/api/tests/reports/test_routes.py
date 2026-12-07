@@ -27,7 +27,7 @@ async def _signup(ac):
     return {"Authorization": f"Bearer {r.json()['access_token']}"}, email
 
 
-async def _txn(pool, email, d, amount, category="etc"):
+async def _txn(pool, email, d, amount, category="shopping"):
     async with pool.acquire() as conn:
         uid = await conn.fetchval("SELECT id FROM users WHERE email=$1", email)
         await conn.execute(
@@ -37,13 +37,13 @@ async def _txn(pool, email, d, amount, category="etc"):
 
 
 async def _seed(pool, email):
-    await _txn(pool, email, "2026-08-05", 30000, "coffee")
+    await _txn(pool, email, "2026-08-05", 30000, "snack")
     await _txn(pool, email, "2026-08-06", 55000, "shopping")
-    await _txn(pool, email, "2026-09-05", 62000, "coffee")
+    await _txn(pool, email, "2026-09-05", 62000, "snack")
     await _txn(pool, email, "2026-09-06", 10000, "shopping")
-    await _txn(pool, email, "2026-09-07", 500000, "transfer")   # 지출 제외
-    await _txn(pool, email, "2026-09-25", -3000000, "income")
-    await _txn(pool, email, "2026-10-02", 4500, "coffee")
+    await _txn(pool, email, "2026-09-07", 500000, "own_transfer")   # 지출 제외
+    await _txn(pool, email, "2026-09-25", -3000000, "salary")
+    await _txn(pool, email, "2026-10-02", 4500, "snack")
 
 
 async def test_empty_user_returns_null_month(test_db_pool):
@@ -70,10 +70,10 @@ async def test_default_month_is_last_closed_month_and_matches_dashboard(test_db_
         assert float(s["income"]) == 3000000
         assert s["prev_month"] == "2026-08" and float(s["prev_spent"]) == 85000
 
-        assert [c["category"] for c in body["top_categories"]] == ["coffee", "shopping"]
+        assert [c["category"] for c in body["top_categories"]] == ["snack", "shopping"]
         changes = body["category_changes"]
         assert [(c["category"], float(c["diff"])) for c in changes["increased"]] == [
-            ("coffee", 32000)]
+            ("snack", 32000)]
         assert [(c["category"], float(c["diff"])) for c in changes["decreased"]] == [
             ("shopping", -45000)]
 
@@ -86,10 +86,10 @@ async def test_budget_scorecard(test_db_pool):
 
         # 첫 예산은 가장 오래된 거래 월부터 소급 → 9월 결산에 반영
         await ac.put("/budgets", headers=h, json={"category": "_total", "amount": 100000})
-        await ac.put("/budgets", headers=h, json={"category": "coffee", "amount": 50000})
+        await ac.put("/budgets", headers=h, json={"category": "snack", "amount": 50000})
         budget = (await ac.get("/reports/monthly?month=2026-09", headers=h)).json()["budget"]
         assert (budget["total"], budget["kept"], budget["over"]) == (2, 1, 1)
-        assert {i["category"]: i["level"] for i in budget["items"]}["coffee"] == "over"
+        assert {i["category"]: i["level"] for i in budget["items"]}["snack"] == "over"
 
 
 async def test_get_report_never_generates_insight(test_db_pool):

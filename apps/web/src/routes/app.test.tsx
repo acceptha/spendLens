@@ -6,8 +6,8 @@ import { useAuth } from "../stores/auth";
 import { CATEGORIES } from "../components/CategoryChip";
 import { categoryLabel } from "../lib/categories";
 
-const FIRST_CATEGORY = CATEGORIES[0]; // "coffee"
-const FIRST_CATEGORY_LABEL = categoryLabel(FIRST_CATEGORY); // "커피"
+const FIRST_CATEGORY = CATEGORIES[0]; // "food"
+const FIRST_CATEGORY_LABEL = categoryLabel(FIRST_CATEGORY); // "식비"
 
 const {
   fetchTransactionsMock, patchCategoryMock, applyMock, postMock,
@@ -18,12 +18,13 @@ const {
 }));
 vi.mock("../lib/api", () => ({
   fetchCategories: vi.fn().mockResolvedValue([]),
+  fetchBuiltinCategories: vi.fn().mockResolvedValue([]),
   fetchTransactions: fetchTransactionsMock,
   fetchMonths: vi.fn(() => Promise.resolve([])),
   fetchSummary: vi.fn(), fetchByCategory: vi.fn(),
-  fetchCashflowByMonth: vi.fn(), fetchByEssential: vi.fn(), fetchTopMerchants: vi.fn(),
+  fetchCashflowByMonth: vi.fn(), fetchByCostType: vi.fn(), fetchTopMerchants: vi.fn(),
   fetchInsight: vi.fn(), generateInsight: vi.fn(),
-  patchCategory: patchCategoryMock, patchEssential: vi.fn(),
+  patchCategory: patchCategoryMock,
   applyCategoryToMerchant: applyMock, createTransaction: vi.fn(), api: { post: postMock },
   fetchPaymentMethods: fetchPaymentMethodsMock, patchPaymentMethod: patchPaymentMethodMock,
 }));
@@ -88,13 +89,13 @@ describe("AppPage", () => {
 
   it("prefills the category filter from the ?category= query param", async () => {
     renderWithClient(
-      <MemoryRouter initialEntries={["/app?category=coffee"]}>
+      <MemoryRouter initialEntries={["/app?category=snack"]}>
         <AppPage />
       </MemoryRouter>,
     );
     await waitFor(() =>
       expect(fetchTransactionsMock).toHaveBeenCalledWith(
-        expect.objectContaining({ category: ["coffee"] }),
+        expect.objectContaining({ category: ["snack"] }),
       ),
     );
   });
@@ -108,14 +109,12 @@ describe("AppPage", () => {
         txn_time: null,
         amount: "1000",
         merchant_raw: "OLD_MERCHANT",
-        category: "coffee",
-        auto_category: "coffee",
+        category: "snack",
+        auto_category: "snack",
         user_category_override: null,
-        effective_category: "coffee",
+        effective_category: "snack",
         card_last4: null,
         is_canceled: false,
-        essential_override: null,
-        effective_essential: false,
       },
     ]);
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
@@ -147,7 +146,7 @@ describe("AppPage", () => {
       fetchTransactionsMock.mockResolvedValue([row]);
       renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
       fireEvent.click(await screen.findByRole("button", { name: /카테고리: 미분류/ }));
-      fireEvent.click(screen.getByRole("button", { name: /^\s*커피$/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^\s*간식$/ }));
     }
 
     it("sends one PATCH and offers to apply to the same merchant", async () => {
@@ -155,10 +154,10 @@ describe("AppPage", () => {
       applyMock.mockResolvedValue({ updated: 3 });
       await changeToCoffee();
 
-      expect(await screen.findByText("같은 가맹점 '스타벅스' 거래 3건도 '커피'로 바꿀까요?"))
+      expect(await screen.findByText("같은 가맹점 '스타벅스' 거래 3건도 '간식'으로 바꿀까요?"))
         .toBeInTheDocument();
       expect(patchCategoryMock).toHaveBeenCalledTimes(1);
-      expect(patchCategoryMock).toHaveBeenCalledWith("t1", "coffee");
+      expect(patchCategoryMock).toHaveBeenCalledWith("t1", "snack");
 
       fireEvent.click(screen.getByRole("button", { name: "모두 변경" }));
       await waitFor(() => expect(applyMock).toHaveBeenCalledWith("t1"));
@@ -184,8 +183,8 @@ describe("AppPage", () => {
   it("offers 더 보기 when a full page came back, and asks for the next page", async () => {
     const row = (i: number) => ({
       id: `t${i}`, txn_date: "2026-04-01", txn_time: null, amount: "1000",
-      merchant_raw: `가게${i}`, category: "etc", auto_category: "etc",
-      user_category_override: null, effective_category: "etc",
+      merchant_raw: `가게${i}`, category: "shopping", auto_category: "shopping",
+      user_category_override: null, effective_category: "shopping",
     });
     fetchTransactionsMock.mockResolvedValue(Array.from({ length: 200 }, (_, i) => row(i)));
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
@@ -200,8 +199,8 @@ describe("AppPage", () => {
   it("hides 더 보기 when everything is already shown", async () => {
     fetchTransactionsMock.mockResolvedValue([{
       id: "t1", txn_date: "2026-04-01", txn_time: null, amount: "1000",
-      merchant_raw: "가게", category: "etc", auto_category: "etc",
-      user_category_override: null, effective_category: "etc",
+      merchant_raw: "가게", category: "shopping", auto_category: "shopping",
+      user_category_override: null, effective_category: "shopping",
     }]);
     renderWithClient(<MemoryRouter><AppPage /></MemoryRouter>);
     expect(await screen.findByText("1건 표시 중")).toBeInTheDocument();
@@ -266,9 +265,9 @@ describe("AppPage", () => {
     expect(screen.queryByRole("region", { name: "카테고리 관리" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("카테고리 선택"));
     fireEvent.click(screen.getByRole("button", { name: "+ 카테고리 추가·관리" }));
-    expect(screen.getByRole("region", { name: "카테고리 관리" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "카테고리 관리" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
-    expect(screen.queryByRole("region", { name: "카테고리 관리" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "카테고리 관리" })).not.toBeInTheDocument();
   });
 
   it("shows the big upload box only when there are no transactions at all", async () => {
@@ -279,7 +278,7 @@ describe("AppPage", () => {
 
   it("says nothing matched instead of the upload box when a filter is on", async () => {
     renderWithClient(
-      <MemoryRouter initialEntries={["/app?category=coffee"]}><AppPage /></MemoryRouter>,
+      <MemoryRouter initialEntries={["/app?category=snack"]}><AppPage /></MemoryRouter>,
     );
     expect(await screen.findByText("조건에 맞는 거래가 없습니다.")).toBeInTheDocument();
     expect(screen.queryByText("아직 거래가 없습니다.")).not.toBeInTheDocument();

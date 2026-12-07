@@ -36,6 +36,6 @@ def test_project_rounds_half_up():
 
 def test_allowed_categories_exclude_non_spending_and_income():
     assert "_total" in ALLOWED_CATEGORIES
-    assert "coffee" in ALLOWED_CATEGORIES
-    for c in ("income", "transfer", "savings"):
+    assert "snack" in ALLOWED_CATEGORIES
+    for c in ("salary", "own_transfer", "card_payment"):
         assert c not in ALLOWED_CATEGORIES

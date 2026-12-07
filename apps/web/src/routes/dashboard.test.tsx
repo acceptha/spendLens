@@ -12,14 +12,14 @@ vi.mock("../lib/api", () => ({
   fetchByCategory: vi.fn().mockResolvedValue([]),
   fetchCashflowByMonth: vi.fn().mockResolvedValue([]),
   fetchCategoryTrend: vi.fn().mockResolvedValue({ months: [], categories: [] }),
-  fetchByEssential: vi.fn().mockResolvedValue([]),
+  fetchByCostType: vi.fn().mockResolvedValue([]),
   fetchTopMerchants: vi.fn().mockResolvedValue([]),
   fetchByPaymentMethod: vi.fn().mockResolvedValue([]),
   fetchBudgetStatus: vi.fn().mockResolvedValue({
     month: "", is_current: true, days_elapsed: 1, days_in_month: 30, items: [],
   }),
   fetchInsight: vi.fn(), generateInsight: vi.fn(),
-  patchCategory: vi.fn(), patchEssential: vi.fn(), api: { post: vi.fn() },
+  patchCategory: vi.fn(), api: { post: vi.fn() },
 }));
 
 import { DashboardPage } from "./dashboard";

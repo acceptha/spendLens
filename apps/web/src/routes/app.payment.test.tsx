@@ -13,11 +13,12 @@ const { fetchTransactionsMock, fetchPaymentMethodsMock, patchPaymentMethodMock }
 );
 vi.mock("../lib/api", () => ({
   fetchCategories: vi.fn().mockResolvedValue([]),
+  fetchBuiltinCategories: vi.fn().mockResolvedValue([]),
   fetchTransactions: fetchTransactionsMock,
   fetchMonths: vi.fn(() => Promise.resolve([])),
   fetchPaymentMethods: fetchPaymentMethodsMock,
   patchPaymentMethod: patchPaymentMethodMock,
-  patchCategory: vi.fn(), patchEssential: vi.fn(), applyCategoryToMerchant: vi.fn(),
+  patchCategory: vi.fn(), applyCategoryToMerchant: vi.fn(),
   createTransaction: vi.fn(), deleteTransaction: vi.fn(), api: { post: vi.fn() },
 }));
 
@@ -25,8 +26,8 @@ import { AppPage } from "./app";
 
 const ROW = {
   id: "t1", txn_date: "2026-10-01", txn_time: null, amount: "4500",
-  merchant_raw: "스타벅스 강남점", category: "coffee", auto_category: "coffee",
-  user_category_override: null, effective_category: "coffee",
+  merchant_raw: "스타벅스 강남점", category: "snack", auto_category: "snack",
+  user_category_override: null, effective_category: "snack",
   card_last4: "6247", payment_method: "card:woori:6247", payment_method_override: null,
 };
 

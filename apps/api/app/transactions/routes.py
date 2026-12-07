@@ -6,8 +6,9 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from app.auth.deps import current_user_id
-from app.categories.service import category_exists
-from app.categorization.essential import ESSENTIAL_CATEGORIES
+from app.categories.service import category_exists, hidden_categories, without_hidden
+from app.categorization import rulebook
+from app.categorization.cost_type import INCOME_CATEGORIES, RECEIVED, by_direction
 from app.categorization.merchant import normalize_merchant
 from app.categorization.service import classify as classify_category
 from app.categorization.service import learned_categories
@@ -17,7 +18,6 @@ from app.parsers import ParseError, ParseResult, detect
 from app.parsers.xls import is_xls, xls_to_xlsx
 from app.transactions.schemas import (
     ApplyToMerchantResponse,
-    EssentialPatchRequest,
     ManualTransactionRequest,
     PaymentMethodNameRequest,
     PaymentMethodOut,
@@ -37,7 +37,6 @@ from app.transactions.service import (
     set_payment_method_name,
     today_kst,
     update_category,
-    update_essential,
     update_payment_method,
 )
 
@@ -58,21 +57,18 @@ _TXN_COLUMNS = """
     category AS auto_category,
     user_category_override,
     effective_category,
-    essential_override,
-    COALESCE(essential_override, effective_category = ANY({essential_param}::text[]))
-      AS effective_essential,
     effective_payment_method AS payment_method,
     payment_method_override
 """
 
 # 고정 상수끼리만 결합(사용자 입력 없음) → S608 오탐.
-_LIST_SQL = "SELECT " + _TXN_COLUMNS.format(essential_param="$8") + """
+_LIST_SQL = "SELECT " + _TXN_COLUMNS + """
     FROM transactions
     WHERE user_id = $1
       AND ($2::date IS NULL OR (txn_date >= $2 AND txn_date < $3))
       AND ($4::text[] IS NULL OR effective_category = ANY($4))
       AND ($5::text IS NULL OR merchant_raw ILIKE '%' || $5 || '%')
-      AND ($9::text IS NULL OR effective_payment_method = $9)
+      AND ($8::text IS NULL OR effective_payment_method = $8)
     ORDER BY txn_date DESC, txn_time DESC NULLS LAST, created_at DESC, id
     LIMIT $6 OFFSET $7
 """  # noqa: S608
@@ -92,10 +88,7 @@ def _parse_statement(file_bytes: bytes) -> tuple[str, ParseResult]:
     return source_type, parser(file_bytes)
 
 
-_ONE_SQL = (
-    "SELECT " + _TXN_COLUMNS.format(essential_param="$2")  # noqa: S608
-    + " FROM transactions WHERE id = $1"
-)
+_ONE_SQL = "SELECT " + _TXN_COLUMNS + " FROM transactions WHERE id = $1"  # noqa: S608
 
 
 @router.post("/upload", response_model=UploadResponse)
@@ -124,6 +117,7 @@ async def upload(
 
     async with acquire() as conn:
         learned = await learned_categories(conn, user_id)
+        hidden = await hidden_categories(conn, user_id)
     # 분류(Redis·LLM 왕복)는 가맹점당 한 번만, 그리고 동시에 — LLM 호출은 건당 0.5~1초라
     # 순차로 돌리면 처음 보는 가맹점이 많은 명세서에서 수십 초가 걸린다.
     pending = list(dict.fromkeys(
@@ -140,8 +134,12 @@ async def upload(
         pending, await asyncio.gather(*(_classify(m) for m in pending)), strict=True
     ))
     for tx in result.transactions:
-        tx.category = (
-            learned.get(normalize_merchant(tx.merchant_raw)) or classified[tx.merchant_raw]
+        # 사용자가 고쳐 둔 분류가 먼저. 자동 분류는 이체의 방향(받은 돈/보낸 돈)을 금액으로 정한다.
+        # 사용자가 삭제한 기본 카테고리로 분류되면 미분류(수입이면 받은 돈)로 둔다.
+        tx.category = without_hidden(
+            learned.get(normalize_merchant(tx.merchant_raw))
+            or by_direction(classified[tx.merchant_raw], tx.amount),
+            hidden,
         )
 
     source_file_id = uuid4()
@@ -223,7 +221,7 @@ async def list_transactions(
             _LIST_SQL,
             user_id, month_from, month_to, categories,
             _escape_like(search) if search else None, limit, offset,
-            list(ESSENTIAL_CATEGORIES), payment_method or None,
+            payment_method or None,
         )
     return [TransactionOut(**dict(r)) for r in rows]
 
@@ -289,20 +287,6 @@ async def apply_to_merchant(
     return ApplyToMerchantResponse(updated=updated)
 
 
-@router.patch("/{transaction_id}/essential", status_code=204)
-async def patch_transaction_essential(
-    transaction_id: UUID,
-    req: EssentialPatchRequest,
-    user_id: UUID = Depends(current_user_id),  # noqa: B008
-) -> None:
-    async with acquire() as conn:
-        updated = await update_essential(
-            conn, user_id, transaction_id, req.essential_override
-        )
-    if not updated:
-        raise HTTPException(status_code=404, detail="NOT_FOUND")
-
-
 @router.delete("/{transaction_id}", status_code=204)
 async def delete_transaction(
     transaction_id: UUID,
@@ -329,12 +313,21 @@ async def create_transaction(
                 raise HTTPException(status_code=400, detail="INVALID_CATEGORY")
         category = req.category
     elif req.kind == "income":
-        category = "income"
+        # 수입은 룰북이 수입 카테고리(월급·용돈)로 알아보면 그것, 아니면 받은 돈.
+        matched = rulebook.match(req.merchant)
+        async with acquire() as conn:
+            hidden = await hidden_categories(conn, user_id)
+        category = without_hidden(
+            matched if matched in INCOME_CATEGORIES else RECEIVED, hidden,
+        )
     else:
         async with acquire() as conn:
             learned = await learned_categories(conn, user_id)
-        category = learned.get(normalize_merchant(req.merchant)) or await classify_category(
-            req.merchant
+            hidden = await hidden_categories(conn, user_id)
+        category = without_hidden(
+            learned.get(normalize_merchant(req.merchant))
+            or by_direction(await classify_category(req.merchant), req.amount),
+            hidden,
         )
 
     # 기존 규칙: 지출(출금)은 양수, 수입(입금)은 음수
@@ -345,5 +338,5 @@ async def create_transaction(
             merchant=req.merchant, category=category,
             payment_method=req.payment_method,
         )
-        row = await conn.fetchrow(_ONE_SQL, txn_id, list(ESSENTIAL_CATEGORIES))
+        row = await conn.fetchrow(_ONE_SQL, txn_id)
     return TransactionOut(**dict(row))

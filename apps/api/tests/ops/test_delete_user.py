@@ -8,7 +8,7 @@ async def _seed(conn) -> None:
     await conn.execute(
         "INSERT INTO transactions (user_id, source_type, txn_date, amount, merchant_raw, "
         "category, dedup_hash, raw_row) "
-        "VALUES ($1,'test','2026-04-01',1000,'M','etc','h1','{}'::jsonb)",
+        "VALUES ($1,'test','2026-04-01',1000,'M','shopping','h1','{}'::jsonb)",
         uid,
     )
 

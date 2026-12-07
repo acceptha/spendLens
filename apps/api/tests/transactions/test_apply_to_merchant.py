@@ -22,7 +22,7 @@ async def _signup(ac):
     return {"Authorization": f"Bearer {r.json()['access_token']}"}, email
 
 
-async def _txn(pool, email, merchant, category="coffee", override=None, d="2026-10-01"):
+async def _txn(pool, email, merchant, category="snack", override=None, d="2026-10-01"):
     async with pool.acquire() as conn:
         uid = await conn.fetchval("SELECT id FROM users WHERE email=$1", email)
         return await conn.fetchval(
@@ -46,12 +46,12 @@ async def test_patch_reports_same_merchant_candidates(test_db_pool):
         target = await _txn(test_db_pool, email, "스타벅스 강남점")
         await _txn(test_db_pool, email, "스타벅스 역삼점")                     # 대상
         await _txn(test_db_pool, email, "스타벅스 선릉점", d="2026-09-03")     # 대상(다른 달)
-        await _txn(test_db_pool, email, "스타벅스 판교점", override="lunch")   # 직접 고침 → 제외
+        await _txn(test_db_pool, email, "스타벅스 판교점", override="food")   # 직접 고침 → 제외
         # 이미 같은 카테고리 → 제외
-        await _txn(test_db_pool, email, "스타벅스 서초점", category="snack_late")
+        await _txn(test_db_pool, email, "스타벅스 서초점", category="shopping")
         await _txn(test_db_pool, email, "이디야 강남점")                       # 다른 가맹점
 
-        r = await ac.patch(f"/transactions/{target}", headers=h, json={"category": "snack_late"})
+        r = await ac.patch(f"/transactions/{target}", headers=h, json={"category": "shopping"})
         assert r.status_code == 200, r.text
         assert r.json() == {"same_merchant_pending": 2, "merchant": "스타벅스"}
 
@@ -61,19 +61,19 @@ async def test_apply_to_merchant_updates_only_candidates(test_db_pool):
         h, email = await _signup(ac)
         target = await _txn(test_db_pool, email, "스타벅스 강남점")
         a = await _txn(test_db_pool, email, "스타벅스 역삼점")
-        manual = await _txn(test_db_pool, email, "스타벅스 판교점", override="lunch")
+        manual = await _txn(test_db_pool, email, "스타벅스 판교점", override="food")
         other = await _txn(test_db_pool, email, "이디야 강남점")
-        await ac.patch(f"/transactions/{target}", headers=h, json={"category": "snack_late"})
+        await ac.patch(f"/transactions/{target}", headers=h, json={"category": "shopping"})
 
         r = await ac.post(f"/transactions/{target}/apply-to-merchant", headers=h)
         assert r.status_code == 200, r.text
         assert r.json() == {"updated": 1}
-        assert await _effective(test_db_pool, a) == "snack_late"
-        assert await _effective(test_db_pool, manual) == "lunch"
-        assert await _effective(test_db_pool, other) == "coffee"
+        assert await _effective(test_db_pool, a) == "shopping"
+        assert await _effective(test_db_pool, manual) == "food"
+        assert await _effective(test_db_pool, other) == "snack"
 
         # 다시 PATCH하면 남은 대상 0건
-        r = await ac.patch(f"/transactions/{target}", headers=h, json={"category": "snack_late"})
+        r = await ac.patch(f"/transactions/{target}", headers=h, json={"category": "shopping"})
         assert r.json()["same_merchant_pending"] == 0
 
 
@@ -83,10 +83,10 @@ async def test_apply_to_merchant_is_per_user(test_db_pool):
         _, e2 = await _signup(ac)
         target = await _txn(test_db_pool, e1, "스타벅스 강남점")
         theirs = await _txn(test_db_pool, e2, "스타벅스 역삼점")
-        await ac.patch(f"/transactions/{target}", headers=h1, json={"category": "snack_late"})
+        await ac.patch(f"/transactions/{target}", headers=h1, json={"category": "shopping"})
         r = await ac.post(f"/transactions/{target}/apply-to-merchant", headers=h1)
         assert r.json() == {"updated": 0}
-        assert await _effective(test_db_pool, theirs) == "coffee"
+        assert await _effective(test_db_pool, theirs) == "snack"
 
 
 async def test_apply_to_merchant_404_for_other_users_txn(test_db_pool):

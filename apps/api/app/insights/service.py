@@ -41,7 +41,7 @@ async def _collect_aggregates(conn: asyncpg.Connection, user_id: UUID, month: st
     summary = await dash.summary(conn, user_id, month)
     by_category = await dash.by_category(conn, user_id, month)
     top_merchants = await dash.top_merchants(conn, user_id, month, limit=5)
-    by_essential = await dash.by_essential(conn, user_id, month)
+    by_cost_type = await dash.by_cost_type(conn, user_id, month)
     return {
         "month": month,
         "summary": summary,
@@ -49,7 +49,7 @@ async def _collect_aggregates(conn: asyncpg.Connection, user_id: UUID, month: st
         # 추가 카테고리 키('custom:…') → 사용자가 붙인 이름
         "category_names": await category_names(conn, user_id),
         "top_merchants": top_merchants,
-        "by_essential": by_essential,
+        "by_cost_type": by_cost_type,
     }
 
 

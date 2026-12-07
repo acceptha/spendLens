@@ -8,9 +8,9 @@ import type { TransactionRow } from "./api";
 const { patchCategoryMock } = vi.hoisted(() => ({ patchCategoryMock: vi.fn() }));
 vi.mock("./api", () => ({
   fetchTransactions: vi.fn(), fetchMonths: vi.fn(), fetchSummary: vi.fn(),
-  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByEssential: vi.fn(),
+  fetchByCategory: vi.fn(), fetchCashflowByMonth: vi.fn(), fetchByCostType: vi.fn(),
   fetchTopMerchants: vi.fn(), fetchInsight: vi.fn(), generateInsight: vi.fn(),
-  patchCategory: patchCategoryMock, patchEssential: vi.fn(), api: { post: vi.fn() },
+  patchCategory: patchCategoryMock, api: { post: vi.fn() },
 }));
 
 import { useCategoryOverride, qk, type TxnFilters } from "./queries";
@@ -35,7 +35,7 @@ describe("useCategoryOverride", () => {
 
   it("optimistically updates the cache, then rolls back on error", async () => {
     const { client, wrapper } = ctx();
-    client.setQueryData(qk.transactions(FILTERS), [row("t1", "coffee")]);
+    client.setQueryData(qk.transactions(FILTERS), [row("t1", "snack")]);
 
     let reject!: (e: unknown) => void;
     patchCategoryMock.mockReturnValueOnce(new Promise((_res, rej) => { reject = rej; }));
@@ -52,14 +52,14 @@ describe("useCategoryOverride", () => {
     act(() => reject({ message: "boom" }));
     await waitFor(() => {
       const rows = client.getQueryData<TransactionRow[]>(qk.transactions(FILTERS))!;
-      expect(rows[0].effective_category).toBe("coffee");
+      expect(rows[0].effective_category).toBe("snack");
       expect(rows[0].user_category_override).toBeNull();
     });
   });
 
   it("invalidates transactions only after the last concurrent mutation settles", async () => {
     const { client, wrapper } = ctx();
-    client.setQueryData(qk.transactions(FILTERS), [row("t1", "coffee"), row("t2", "etc")]);
+    client.setQueryData(qk.transactions(FILTERS), [row("t1", "snack"), row("t2", "shopping")]);
     const invalidateSpy = vi.spyOn(client, "invalidateQueries");
 
     let res1!: () => void, res2!: () => void;

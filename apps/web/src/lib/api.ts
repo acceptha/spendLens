@@ -1,4 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import type { CostType } from "./categories";
 import { useAuth } from "../stores/auth";
 
 // 운영: 같은 출처 /api → Vercel rewrite가 API로 프록시 (vercel.json). CORS·교차 사이트 쿠키 문제 없음.
@@ -85,8 +86,6 @@ export type TransactionRow = {
   effective_category: string;
   card_last4?: string | null;
   is_canceled?: boolean;
-  essential_override?: boolean | null;
-  effective_essential?: boolean;
   source_type?: string; // "manual" = 직접 입력
   /** 결제수단 키(lib/paymentMethods.ts). 사용자가 고친 값이 있으면 그 값, 없으면 자동값. */
   payment_method?: string;
@@ -163,7 +162,13 @@ export type SummaryResponse = {
 export type CategoryBucket = { category: string; amount: string; count: number };
 export type CashflowBucket = { month: string; expense: string; income: string };
 export type MerchantBucket = { merchant_raw: string; amount: string; count: number };
-export type EssentialBucket = { essential: boolean; amount: string; count: number };
+/** 고정비·변동비 한쪽의 합계와 그 안의 카테고리(금액 큰 순). 항상 fixed, variable 순서로 둘 다 온다. */
+export type CostTypeBucket = {
+  cost_type: CostType;
+  amount: string;
+  count: number;
+  categories: CategoryBucket[];
+};
 
 export type InsightHighlight = {
   type: "top_growth" | "anomaly" | "saving_tip";
@@ -196,18 +201,36 @@ export async function fetchCashflowByMonth(lastN: number = 6): Promise<CashflowB
   return data;
 }
 /** 사용자가 추가한 카테고리. */
-export type CustomCategoryRow = { key: string; name: string };
+export type CustomCategoryRow = {
+  key: string; name: string; cost_type: CostType; count?: number;
+};
+/** 기본 카테고리 — hidden은 사용자가 삭제했다는 뜻, count는 그 카테고리인 거래 수. */
+export type BuiltinCategoryRow = {
+  key: string; hidden: boolean; deletable: boolean; count: number;
+};
+export async function fetchBuiltinCategories(): Promise<BuiltinCategoryRow[]> {
+  const { data } = await api.get<BuiltinCategoryRow[]>("/categories/builtin");
+  return data;
+}
+export async function restoreCategory(key: string): Promise<void> {
+  await api.post(`/categories/${encodeURIComponent(key)}/restore`);
+}
 export async function fetchCategories(): Promise<CustomCategoryRow[]> {
   const { data } = await api.get<CustomCategoryRow[]>("/categories");
   return data;
 }
-export async function createCategory(name: string): Promise<CustomCategoryRow> {
-  const { data } = await api.post<CustomCategoryRow>("/categories", { name });
+export async function createCategory(
+  name: string, costType: CostType = "variable",
+): Promise<CustomCategoryRow> {
+  const { data } = await api.post<CustomCategoryRow>("/categories", { name, cost_type: costType });
   return data;
 }
-export async function renameCategory(key: string, name: string): Promise<CustomCategoryRow> {
+/** 이름·고정비/변동비 중 준 것만 바꾼다. */
+export async function updateCategory(
+  key: string, patch: { name?: string; cost_type?: CostType },
+): Promise<CustomCategoryRow> {
   const { data } = await api.patch<CustomCategoryRow>(
-    `/categories/${encodeURIComponent(key)}`, { name },
+    `/categories/${encodeURIComponent(key)}`, patch,
   );
   return data;
 }
@@ -224,8 +247,8 @@ export async function fetchCategoryTrend(lastN: number = 6): Promise<CategoryTre
   const { data } = await api.get<CategoryTrend>(`/dashboard/category-trend?last_n=${lastN}`);
   return data;
 }
-export async function fetchByEssential(month: string): Promise<EssentialBucket[]> {
-  const { data } = await api.get<EssentialBucket[]>(`/dashboard/by-essential?month=${month}`);
+export async function fetchByCostType(month: string): Promise<CostTypeBucket[]> {
+  const { data } = await api.get<CostTypeBucket[]>(`/dashboard/by-cost-type?month=${month}`);
   return data;
 }
 export async function fetchInsight(month: string): Promise<InsightResponse | null> {
@@ -235,9 +258,6 @@ export async function fetchInsight(month: string): Promise<InsightResponse | nul
 export async function generateInsight(month: string, force = false): Promise<InsightResponse> {
   const { data } = await api.post<InsightResponse>(`/insights/generate?force=${force}`, { month });
   return data;
-}
-export async function patchEssential(id: string, essentialOverride: boolean | null): Promise<void> {
-  await api.patch(`/transactions/${id}/essential`, { essential_override: essentialOverride });
 }
 /** 사용자의 거래에 쓰인 결제수단과 붙여 둔 이름. */
 export type PaymentMethodRow = { method: string; name: string | null; count: number };
@@ -330,7 +350,7 @@ export type ManualTransactionInput = {
   txn_date: string;
   amount: number;
   merchant: string;
-  category: string | null; // null = 자동(지출: 자동 분류, 수입: income)
+  category: string | null; // null = 자동(지출: 자동 분류, 수입: 월급·용돈으로 보이면 그것, 아니면 받은 돈)
   payment_method?: string | null; // 생략·null = 미지정
 };
 

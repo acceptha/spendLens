@@ -18,18 +18,18 @@ def test_top_categories_share_and_limit():
 
 
 def test_category_changes_sorted_and_limited():
-    cur = [{"category": "coffee", "amount": Decimal(62000)},
+    cur = [{"category": "snack", "amount": Decimal(62000)},
            {"category": "shopping", "amount": Decimal(10000)},
-           {"category": "lunch", "amount": Decimal(50000)},
+           {"category": "food", "amount": Decimal(50000)},
            {"category": "health", "amount": Decimal(1000)},
-           {"category": "etc", "amount": Decimal(9000)}]
-    prev = [{"category": "coffee", "amount": Decimal(30000)},
+           {"category": "groceries", "amount": Decimal(9000)}]
+    prev = [{"category": "snack", "amount": Decimal(30000)},
             {"category": "shopping", "amount": Decimal(55000)},
-            {"category": "dinner", "amount": Decimal(40000)},
-            {"category": "etc", "amount": Decimal(1000)}]
+            {"category": "transport", "amount": Decimal(40000)},
+            {"category": "groceries", "amount": Decimal(1000)}]
     out = category_changes(cur, prev)
     assert [(c["category"], c["diff"]) for c in out["increased"]] == [
-        ("lunch", Decimal(50000)), ("coffee", Decimal(32000)), ("etc", Decimal(8000))]
+        ("food", Decimal(50000)), ("snack", Decimal(32000)), ("groceries", Decimal(8000))]
     assert [(c["category"], c["diff"]) for c in out["decreased"]] == [
-        ("shopping", Decimal(-45000)), ("dinner", Decimal(-40000))]
+        ("shopping", Decimal(-45000)), ("transport", Decimal(-40000))]
     assert out["decreased"][1]["amount"] == Decimal(0)  # 이번 달엔 없던 카테고리

@@ -8,7 +8,9 @@ import { Select } from "../components/ui/Select";
 import { TextField } from "../components/ui/TextField";
 import { TOTAL_KEY, budgetLabel, budgetableCategories } from "../lib/categories";
 import { currentMonthKST } from "../lib/month";
-import { useBudgetStatus, useCustomCategories, useMonths, useSaveBudget } from "../lib/queries";
+import {
+  useBudgetStatus, useBuiltinCategories, useCustomCategories, useMonths, useSaveBudget,
+} from "../lib/queries";
 
 /** 숫자만 받는 금액 입력 폼. 빈 값 제출 = null(예산 해제). */
 function AmountForm({ label, initial, onSubmit, onCancel, pending }: {
@@ -57,6 +59,7 @@ export function BudgetPage() {
   const statusQ = useBudgetStatus(month);
   const save = useSaveBudget();
   const custom = useCustomCategories();
+  const { hidden } = useBuiltinCategories();
   const [editing, setEditing] = useState<string | null>(null);
   const [addCategory, setAddCategory] = useState("");
   const [addAmount, setAddAmount] = useState("");
@@ -64,7 +67,7 @@ export function BudgetPage() {
   const status = statusQ.data;
   const editable = status?.is_current ?? month === current;
   const items = status?.items ?? [];
-  const unused = [TOTAL_KEY, ...budgetableCategories(custom.list)].filter(
+  const unused = [TOTAL_KEY, ...budgetableCategories(custom.list, hidden)].filter(
     (c) => !items.some((i) => i.category === c),
   );
 

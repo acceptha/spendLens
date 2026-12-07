@@ -11,13 +11,13 @@ async def test_cache_miss_returns_none():
 
 
 async def test_cache_set_then_get_roundtrip():
-    await cache_set("스타벅스 강남점", "coffee")
+    await cache_set("스타벅스 강남점", "snack")
     result = await get("스타벅스 강남점")
-    assert result == "coffee"
+    assert result == "snack"
 
 
 async def test_cache_key_normalized_so_different_writes_collapse():
-    await cache_set("(주)스타벅스 강남점", "coffee")
+    await cache_set("(주)스타벅스 강남점", "snack")
     # 다른 표기지만 정규화 후 동일 키(둘 다 '스타벅스')
     result = await get("스타벅스 강남점 ")
-    assert result == "coffee"
+    assert result == "snack"

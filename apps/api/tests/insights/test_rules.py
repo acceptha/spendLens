@@ -14,16 +14,19 @@ def _aggs(**over):
             "savings_rate": None,
         },
         "by_category": [
-            {"category": "groceries", "amount": 59800, "count": 1},      # 필수
-            {"category": "entertainment", "amount": 24000, "count": 1},  # 비필수
-            {"category": "coffee", "amount": 15000, "count": 2},         # 비필수
+            {"category": "housing", "amount": 59800, "count": 1},        # 고정비
+            {"category": "entertainment", "amount": 24000, "count": 1},  # 변동비
+            {"category": "snack", "amount": 15000, "count": 2},          # 변동비
         ],
         "top_merchants": [
             {"merchant_raw": "이마트 잠실점", "amount": 59800, "count": 1},
         ],
-        "by_essential": [
-            {"essential": True, "amount": 70800, "count": 2},
-            {"essential": False, "amount": 57700, "count": 5},
+        "by_cost_type": [
+            {"cost_type": "fixed", "amount": 59800, "count": 1, "categories": [
+                {"category": "housing", "amount": 59800, "count": 1}]},
+            {"cost_type": "variable", "amount": 39000, "count": 3, "categories": [
+                {"category": "entertainment", "amount": 24000, "count": 1},
+                {"category": "snack", "amount": 15000, "count": 2}]},
         ],
     }
     base.update(over)
@@ -42,11 +45,11 @@ def test_build_insight_shape_and_allowed_types():
 def test_top_growth_is_largest_category():
     out = build_insight(_aggs())
     tg = next(h for h in out["highlights"] if h["type"] == "top_growth")
-    assert "장보기" in tg["title"]
+    assert "주거" in tg["title"]
 
 
-def test_saving_tip_is_largest_non_essential_category():
-    # groceries(최대)는 필수 → saving_tip은 비필수 중 최대인 entertainment여야 함
+def test_saving_tip_is_largest_variable_category():
+    # housing(최대)은 고정비 → saving_tip은 변동비 중 최대인 entertainment여야 함
     out = build_insight(_aggs())
     st = next(h for h in out["highlights"] if h["type"] == "saving_tip")
     assert "여가" in st["title"]
@@ -66,7 +69,7 @@ def test_summary_includes_total_and_diff():
 
 def test_empty_month_yields_no_highlights():
     out = build_insight(
-        _aggs(summary={"total_amount": 0}, by_category=[], top_merchants=[], by_essential=[])
+        _aggs(summary={"total_amount": 0}, by_category=[], top_merchants=[], by_cost_type=[])
     )
     assert out["highlights"] == []
     assert "없습니다" in out["summary"]

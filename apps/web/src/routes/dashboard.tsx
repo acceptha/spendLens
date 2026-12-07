@@ -8,13 +8,13 @@ import { BudgetSummaryCard } from "../components/BudgetSummaryCard";
 import { MetricStrip } from "../components/MetricStrip";
 import { CashflowChart } from "../components/CashflowChart";
 import { CategoryTrendCard } from "../components/CategoryTrendCard";
-import { EssentialDonut } from "../components/EssentialDonut";
+import { CostTypeCard } from "../components/CostTypeCard";
 import { PaymentMethodCard } from "../components/PaymentMethodCard";
 import { categoryKey, categoryLabel } from "../lib/categories";
 import { categoryColor } from "../lib/categoryColors";
 import { formatWon } from "../lib/format";
 import {
-  useMonths, useSummary, useByCategory, useCashflow, useTopMerchants, useByEssential,
+  useMonths, useSummary, useByCategory, useCashflow, useTopMerchants, useByCostType,
   useCustomCategories,
 } from "../lib/queries";
 
@@ -30,7 +30,7 @@ export function DashboardPage() {
   const byCategoryQ = useByCategory(month);
   const cashflowQ = useCashflow(6);
   const topMerchantsQ = useTopMerchants(month, 5);
-  const byEssentialQ = useByEssential(month);
+  const byCostTypeQ = useByCostType(month);
   const { names, list: customCategories } = useCustomCategories();
 
   if (!monthsQuery.isLoading && months.length === 0) {
@@ -44,16 +44,16 @@ export function DashboardPage() {
   // 비활성 쿼리(enabled:false)는 v5에서 isPending이 계속 true → isLoading으로 판정해야 무한 스피너 방지.
   const isLoading =
     monthsQuery.isLoading || summaryQ.isLoading || byCategoryQ.isLoading ||
-    cashflowQ.isLoading || topMerchantsQ.isLoading || byEssentialQ.isLoading;
+    cashflowQ.isLoading || topMerchantsQ.isLoading || byCostTypeQ.isLoading;
   const isError =
     monthsQuery.isError || summaryQ.isError || byCategoryQ.isError ||
-    cashflowQ.isError || topMerchantsQ.isError || byEssentialQ.isError;
+    cashflowQ.isError || topMerchantsQ.isError || byCostTypeQ.isError;
 
   const summary = summaryQ.data ?? null;
   const byCategory = byCategoryQ.data ?? [];
   const cashflow = cashflowQ.data ?? [];
   const topMerchants = topMerchantsQ.data ?? [];
-  const byEssential = byEssentialQ.data ?? [];
+  const byCostType = byCostTypeQ.data ?? [];
 
   return (
     <div className="p-4 sm:p-6 space-y-4">
@@ -93,7 +93,7 @@ export function DashboardPage() {
                 }}
               />
             </Card>
-            <EssentialDonut data={byEssential} />
+            <CostTypeCard data={byCostType} names={names} custom={customCategories} />
           </div>
           <CategoryTrendCard />
           <PaymentMethodCard month={month} />

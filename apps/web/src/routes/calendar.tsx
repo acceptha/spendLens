@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CalendarGrid } from "../components/CalendarGrid";
+import { MonthPicker } from "../components/MonthPicker";
 import { TransactionList } from "../components/TransactionList";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
@@ -10,10 +11,6 @@ import {
 } from "../lib/queries";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-
-function monthTitle(month: string): string {
-  return `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`;
-}
 
 function dateTitle(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
@@ -33,9 +30,13 @@ export function CalendarPage() {
   const dayTxnsQ = useDayTransactions(selectedDate);
   const customCategories = useCustomCategories().list;
 
-  function move(delta: number) {
-    setSelectedMonth(shiftMonth(month, delta));
+  function goTo(next: string) {
+    setSelectedMonth(next);
     setSelectedDate(null);
+  }
+
+  function move(delta: number) {
+    goTo(shiftMonth(month, delta));
   }
 
   const days = byDayQ.data ?? [];
@@ -52,7 +53,7 @@ export function CalendarPage() {
         <Button variant="text" size="lg" onClick={() => move(-1)} aria-label="이전 달" className="px-3">
           <span aria-hidden="true" className="text-3xl leading-8">‹</span>
         </Button>
-        <h2 className="text-xl sm:text-2xl" aria-live="polite">{monthTitle(month)}</h2>
+        <MonthPicker month={month} monthsWithData={monthsQuery.data} onSelect={goTo} />
         <Button variant="text" size="lg" onClick={() => move(1)} aria-label="다음 달" className="px-3">
           <span aria-hidden="true" className="text-3xl leading-8">›</span>
         </Button>

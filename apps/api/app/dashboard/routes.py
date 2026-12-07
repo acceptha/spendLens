@@ -67,10 +67,11 @@ class PaymentMethodBucket(BaseModel):
     count: int
 
 
-class EssentialBucket(BaseModel):
-    essential: bool
+class CostTypeBucket(BaseModel):
+    cost_type: str  # "fixed" | "variable" (app.categorization.cost_type)
     amount: Decimal
     count: int
+    categories: list[CategoryBucket]  # 금액 큰 순
 
 
 @router.get("/summary", response_model=SummaryResponse)
@@ -153,17 +154,18 @@ async def get_by_payment_method(
     return [PaymentMethodBucket(**r) for r in rows]
 
 
-@router.get("/by-essential", response_model=list[EssentialBucket])
-async def get_by_essential(
+@router.get("/by-cost-type", response_model=list[CostTypeBucket],
+            summary="고정비·변동비 합계와 카테고리별 지출")
+async def get_by_cost_type(
     month: str,
     user_id: UUID = Depends(current_user_id),  # noqa: B008
-) -> list[EssentialBucket]:
+) -> list[CostTypeBucket]:
     try:
         async with acquire() as conn:
-            rows = await service.by_essential(conn, user_id, month)
+            rows = await service.by_cost_type(conn, user_id, month)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="INVALID_MONTH_FORMAT") from exc
-    return [EssentialBucket(**r) for r in rows]
+    return [CostTypeBucket(**r) for r in rows]
 
 
 @router.get("/top-merchants", response_model=list[MerchantBucket])

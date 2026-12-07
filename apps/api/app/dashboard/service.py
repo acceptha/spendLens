@@ -14,16 +14,27 @@ from uuid import UUID
 
 import asyncpg
 
-from app.categorization.essential import ESSENTIAL_CATEGORIES, NON_SPENDING_CATEGORIES
+from app.categorization.cost_type import (
+    FIXED,
+    FIXED_CATEGORIES,
+    NON_SPENDING_CATEGORIES,
+    VARIABLE,
+)
 
 _MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
 # 집계 조건의 단일 출처 — budgets도 이것을 쓴다. {ns}는 NON_SPENDING_CATEGORIES 파라미터 자리.
-# "지출"은 소비 기준: 이체/저축(비소비, 성격 불명)은 제외. 취소 행은 음수로 포함돼 상계된다.
+# 합계 제외 카테고리(카드대금·내 계좌 이체)는 지출·수입 어디에도 넣지 않는다.
+# 취소 행은 음수로 포함돼 지출을 상계한다.
 SPEND_SQL = "(amount > 0 OR is_canceled) AND NOT (effective_category = ANY({ns}::text[]))"
 # 건수는 실제 결제 행만 센다(취소 행 제외).
 PURCHASE_SQL = "amount > 0 AND NOT (effective_category = ANY({ns}::text[]))"
-INCOME_SQL = "amount < 0 AND NOT is_canceled AND effective_category <> 'transfer'"
+# 상수(NON_SPENDING_CATEGORIES)로만 만든다 — 사용자 입력이 들어가지 않는다.
+INCOME_SQL = (
+    "amount < 0 AND NOT is_canceled AND effective_category NOT IN ("
+    + ", ".join(f"'{c}'" for c in NON_SPENDING_CATEGORIES)
+    + ")"
+)
 
 
 def validate_month(s: str) -> None:
@@ -154,7 +165,8 @@ async def by_day(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[di
 
 
 async def by_payment_method(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
-    """결제수단별(카드별·현금·계좌이체) 지출. 기준은 summary와 같다(취소 상계, 이체·저축 제외).
+    """결제수단별(카드별·현금·계좌이체) 지출. 기준은 summary와 같다
+    (취소 상계, 카드대금·내 계좌 이체 제외).
 
     취소가 원거래와 다른 달에 떨어져 합계가 0 이하인 결제수단은 숨긴다(by_category와 같음).
     """
@@ -179,28 +191,45 @@ async def by_payment_method(conn: asyncpg.Connection, user_id: UUID, month: str)
     return [dict(r) for r in rows]
 
 
-async def by_essential(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
+async def by_cost_type(conn: asyncpg.Connection, user_id: UUID, month: str) -> list[dict]:
+    """고정비·변동비 합계와 그 안의 카테고리별 지출. 항상 [고정비, 변동비] 순서로 둘 다 돌려준다.
+
+    기준은 summary와 같다(취소 상계, 카드대금·내 계좌 이체 제외) → 두 합계를 더하면 월 지출 총액.
+    합계가 0 이하인 카테고리(다른 달 거래의 취소만 있는 경우)는 합계에는 넣고 목록에서는 숨긴다.
+    고정비 여부는 카테고리가 정한다: 기본 카테고리는 FIXED_CATEGORIES, 추가 카테고리는
+    user_categories.cost_type.
+    """
     start, end = month_range(month)
-    # 이체/저축(성격 불명·비소비)은 필수/비필수 지출 분석에서 제외(effective 카테고리 기준 —
-    # 사용자가 이체를 실제 지출 카테고리로 재분류하면 자동으로 다시 포함됨).
     rows = await conn.fetch(
         f"""
-        SELECT essential,
-               COALESCE(SUM(amount), 0)::numeric AS amount,
-               COUNT(*) FILTER (WHERE amount > 0) AS count
-        FROM (
-            SELECT amount,
-                   COALESCE(essential_override, effective_category = ANY($4::text[])) AS essential
-            FROM transactions
-            WHERE user_id = $1 AND txn_date >= $2 AND txn_date < $3
-              AND {SPEND_SQL.format(ns="$5")}
-        ) t
-        GROUP BY essential
-        ORDER BY essential DESC
+        SELECT t.effective_category AS category,
+               (t.effective_category = ANY($5::text[])
+                OR COALESCE(uc.cost_type = 'fixed', false)) AS is_fixed,
+               SUM(t.amount)::numeric AS amount,
+               COUNT(*) FILTER (WHERE t.amount > 0) AS count
+        FROM transactions t
+        LEFT JOIN user_categories uc
+          ON uc.user_id = t.user_id AND uc.key = t.effective_category
+        WHERE t.user_id = $1 AND t.txn_date >= $2 AND t.txn_date < $3
+          AND {SPEND_SQL.format(ns="$4")}
+        GROUP BY t.effective_category, uc.cost_type
+        ORDER BY amount DESC
         """,  # noqa: S608
-        user_id, start, end, list(ESSENTIAL_CATEGORIES), list(NON_SPENDING_CATEGORIES),
+        user_id, start, end, list(NON_SPENDING_CATEGORIES), list(FIXED_CATEGORIES),
     )
-    return [{"essential": r["essential"], "amount": r["amount"], "count": r["count"]} for r in rows]
+    buckets: dict[str, dict] = {
+        t: {"cost_type": t, "amount": Decimal(0), "count": 0, "categories": []}
+        for t in (FIXED, VARIABLE)
+    }
+    for r in rows:
+        bucket = buckets[FIXED if r["is_fixed"] else VARIABLE]
+        bucket["amount"] += r["amount"]
+        bucket["count"] += r["count"]
+        if r["amount"] > 0:
+            bucket["categories"].append(
+                {"category": r["category"], "amount": r["amount"], "count": r["count"]}
+            )
+    return list(buckets.values())
 
 
 async def cashflow_by_month(conn: asyncpg.Connection, user_id: UUID, last_n: int) -> list[dict]:
@@ -240,7 +269,8 @@ async def cashflow_by_month(conn: asyncpg.Connection, user_id: UUID, last_n: int
 
 async def category_trend(conn: asyncpg.Connection, user_id: UUID, last_n: int) -> dict:
     """최근 last_n개월의 카테고리별 월 지출. 창과 집계 기준은 cashflow_by_month와 같다
-    (마지막 거래 월 기준, 취소 상계, 이체·저축 제외) — 달마다 카테고리 합 = 그 달 지출."""
+    (마지막 거래 월 기준, 취소 상계, 카드대금·내 계좌 이체 제외)
+    — 달마다 카테고리 합 = 그 달 지출."""
     if not (1 <= last_n <= 24):
         raise ValueError(f"last_n out of range: {last_n}")
     rows = await conn.fetch(
