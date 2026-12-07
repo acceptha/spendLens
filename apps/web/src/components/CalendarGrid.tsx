@@ -81,7 +81,7 @@ export function CalendarGrid({ month, days, today, selected, onSelect }: Props) 
                 <span
                   className={`text-xs sm:text-sm leading-5 ${
                     isToday
-                      ? "self-start rounded-full bg-primary text-label-strong px-1.5"
+                      ? "self-start rounded-full bg-primary text-primary-on px-1.5"
                       : "text-label-neutral"
                   }`}
                 >

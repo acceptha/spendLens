@@ -25,17 +25,17 @@ export function Dialog({ open, title, onClose, children, className = "" }: Props
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-surface/80 p-4 sm:p-8"
+      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-label/40 p-4 sm:p-8"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`w-full rounded border border-line-strong bg-surface-raised p-4 shadow-lg ${className}`.trim()}
+        className={`w-full rounded-lg bg-surface-raised p-5 shadow-xl ${className}`.trim()}
       >
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="text-sm text-label-strong">{title}</h2>
+          <h2 className="text-base font-bold text-label-strong">{title}</h2>
           <Button variant="text" size="xs" type="button" onClick={onClose}>닫기</Button>
         </div>
         {children}

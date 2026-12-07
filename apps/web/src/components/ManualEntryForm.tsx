@@ -43,7 +43,7 @@ export function ManualEntryForm({ open, onClose }: { open: boolean; onClose: () 
   return (
     <form
       aria-label="거래 직접 입력"
-      className="mb-4 border border-line rounded p-3 space-y-2"
+      className="mb-4 bg-surface-raised border border-line rounded-lg p-4 space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (!canSubmit) return;
