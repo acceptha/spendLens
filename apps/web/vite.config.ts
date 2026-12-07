@@ -12,8 +12,8 @@ export default defineConfig({
         short_name: "SpendLens",
         description: "광고 없는 개인 가계부 — 명세서 업로드·자동 분류·월간 인사이트",
         lang: "ko",
-        theme_color: "#2563eb",
-        background_color: "#09090b",
+        theme_color: "#4B5BFF",
+        background_color: "#F3F5F9",
         display: "standalone",
         start_url: "/",
         icons: [

@@ -13,14 +13,14 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const VARIANT: Record<Variant, Record<Size, string>> = {
   solid: {
-    xs: "bg-primary text-label-strong rounded px-3 py-1 text-xs",
-    sm: "bg-primary text-label-strong rounded px-3 py-1 text-sm",
-    lg: "bg-primary text-label-strong rounded p-2 text-base",
+    xs: "bg-primary text-primary-on hover:bg-primary-strong rounded px-3 py-1.5 text-xs font-medium",
+    sm: "bg-primary text-primary-on hover:bg-primary-strong rounded px-3.5 py-2 text-sm font-medium",
+    lg: "bg-primary text-primary-on hover:bg-primary-strong rounded px-4 py-3 text-base font-medium",
   },
   outline: {
-    xs: "border border-line-strong text-label hover:border-line-emphasis hover:text-label-strong rounded px-3 py-1 text-xs",
-    sm: "border border-line-strong text-label hover:border-line-emphasis hover:text-label-strong rounded px-3 py-1 text-sm",
-    lg: "border border-line-strong text-label hover:border-line-emphasis hover:text-label-strong rounded p-2 text-base",
+    xs: "border border-line-strong bg-surface-raised text-label hover:border-line-emphasis hover:text-label-strong rounded px-3 py-1.5 text-xs",
+    sm: "border border-line-strong bg-surface-raised text-label hover:border-line-emphasis hover:text-label-strong rounded px-3.5 py-2 text-sm",
+    lg: "border border-line-strong bg-surface-raised text-label hover:border-line-emphasis hover:text-label-strong rounded px-4 py-3 text-base",
   },
   text: {
     xs: "text-label-alt hover:text-label-strong text-xs",

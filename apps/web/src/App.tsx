@@ -31,6 +31,7 @@ const ReportPage = lazy(() =>
 
 export function App() {
   const setAuthReady = useAuth((s) => s.setAuthReady);
+  const isAuthed = useAuth((s) => !!s.accessToken);
 
   // 부팅 시 refresh 쿠키로 access token을 선제 재수화. 성공/실패와 무관하게
   // authReady=true로 만들어 ProtectedRoute가 그제서야 인증을 판정하게 한다.
@@ -41,6 +42,8 @@ export function App() {
   return (
     <BrowserRouter>
       <Nav />
+      {/* 좁은 화면에서는 메뉴가 화면 아래 탭으로 붙는다 — 내용이 가려지지 않게 그만큼 띄운다. */}
+      <div className={isAuthed ? "pb-20 sm:pb-0" : undefined}>
       <Suspense fallback={<div className="p-8 text-label-alt text-sm">로딩…</div>}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
@@ -54,6 +57,7 @@ export function App() {
           <Route path="/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
         </Routes>
       </Suspense>
+      </div>
     </BrowserRouter>
   );
 }

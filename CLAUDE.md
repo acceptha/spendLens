@@ -256,22 +256,25 @@ secret = settings.jwt_secret
 
 ## 10. 프론트 UI 규칙 (`apps/web`)
 
-색은 **Semantic 토큰**만 쓴다. 토큰은 `apps/web/tailwind.config.js`의 `theme.extend.colors`에 정의돼 있고, 원시 팔레트(`zinc-400`, `blue-600` 등)는 그 파일 안에서만 참조한다.
+밝은 테마 하나만 쓴다(어두운 모드 없음). 색은 **Semantic 토큰**만 쓴다. 토큰은 `apps/web/tailwind.config.js`의 `theme.extend.colors`에 정의돼 있고, 원시 팔레트(`zinc-400`, `blue-600` 등)는 그 파일 안에서만 참조한다.
 
 | 토큰 | 용도 | 클래스 예 |
 |---|---|---|
-| `primary` | 주요 액션, 선택된 항목 | `bg-primary`, `text-primary-label` |
+| `primary` | 주요 액션, 선택된 항목·수입 (`on` 채운 면 위 글자 / `surface` 옅은 배경) | `bg-primary text-primary-on`, `text-primary-label`, `bg-primary-surface` |
 | `label` | 글자 (본문 / `strong` 제목·hover / `neutral` 값 / `alt` 보조) | `text-label-alt` |
-| `surface` | 배경 (페이지 / `raised` 입력창·드롭다운 / `hover`) | `bg-surface-raised` |
+| `surface` | 배경 (페이지 / `raised` 카드·입력창·드롭다운 / `hover`) | `bg-surface-raised` |
 | `line` | 테두리 (기본 / `strong` 입력창 / `emphasis` hover) | `border-line` |
 | `negative` · `cautionary` · `positive` · `info` | 상태 (오류 / 주의 / 완료 / 안내) | `text-negative`, `bg-cautionary-fill` |
 
 버튼·입력·알림은 `src/components/ui/`의 공용 컴포넌트를 쓴다: `Button`(variant `solid`/`outline`/`text`, size, `loading`), `TextField`, `Select`, `Alert`(화면 단위 박스), `ErrorText`(폼 아래 한 줄 오류).
 
 - 필요한 토큰·컴포넌트가 없으면 화면에서 임시로 만들지 말고 **먼저** `tailwind.config.js` 또는 `components/ui/`에 추가한 뒤 쓴다. 2번 이상 반복될 때만 추가한다.
-- 보조 글자는 `text-label-alt`까지만 낮춘다 (그보다 어두우면 어두운 배경에서 WCAG AA 4.5:1 미달).
+- 보조 글자는 `text-label-alt`까지만 옅게 한다 (그보다 옅으면 WCAG AA 4.5:1 미달).
+- 카드는 페이지 배경 위의 흰 면이다: `rounded-lg border border-line bg-surface-raised`. `rounded`(12px)는 버튼·입력창·칩, `rounded-lg`(20px)는 카드.
+- `primary`로 채운 면 위 글자는 `text-primary-on`이다 (`text-label-strong`은 어두운 글자).
+- 아이콘은 `lucide-react`. 카테고리 아이콘은 `components/CategoryIcon.tsx`에 모은다.
 - 상태는 색만으로 구분하지 않는다 — 문구나 배지("초과", "주의")를 함께 둔다.
-- 예외: 카테고리 칩의 배경색, Tremor 차트 색(`colors` prop)은 데이터 표현 색이라 원시 팔레트를 쓴다.
+- 예외: 카테고리 아이콘·점의 색, Tremor 차트 색(`colors` prop)은 데이터 표현 색이라 원시 팔레트를 쓴다.
 
 - **DO**: `<Button variant="text">취소</Button>`, `className="text-label-alt border-line"`
-- **DON'T**: `<button className="bg-blue-600 ...">`, `className="text-zinc-500 border-zinc-800"`
+- **DON'T**: `<button className="bg-blue-600 ...">`, `className="text-zinc-500 border-zinc-200"`

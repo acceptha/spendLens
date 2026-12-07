@@ -41,12 +41,12 @@ export function PaymentChip({ method, isOverridden, options, names, onChange }: 
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={`결제수단: ${label}`}
-        className="border border-line-strong hover:border-line-emphasis text-label-neutral text-xs px-2 py-0.5 rounded"
+        className="border border-line-strong bg-surface-raised hover:border-line-emphasis text-label-neutral text-xs px-2.5 py-0.5 rounded-full"
       >
         {label}{isOverridden ? "•" : ""} ▾
       </button>
       {open && (
-        <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line-strong rounded shadow-lg z-10 max-h-60 overflow-y-auto">
+        <div className="absolute top-full left-0 mt-1 bg-surface-raised border border-line rounded shadow-xl z-10 max-h-60 overflow-y-auto">
           {options.map((m) => (
             <button
               key={m}

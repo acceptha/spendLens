@@ -20,7 +20,7 @@ export function BudgetSummaryCard({ month }: { month: string | undefined }) {
 
   if (items.length === 0) {
     return (
-      <Link to={href} className="block border border-line rounded-lg p-4 text-sm text-label-alt hover:text-label-strong">
+      <Link to={href} className="block bg-surface-raised border border-line rounded-lg p-4 text-sm text-label-alt hover:text-label-strong">
         예산 설정하기 →
       </Link>
     );
@@ -33,7 +33,7 @@ export function BudgetSummaryCard({ month }: { month: string | undefined }) {
     .slice(0, 3);
 
   return (
-    <Link to={href} className="block border border-line rounded-lg p-4 space-y-3 hover:border-line-emphasis">
+    <Link to={href} className="block bg-surface-raised border border-line rounded-lg p-4 space-y-3 hover:border-line-emphasis">
       <div className="text-sm text-label-alt">이번 달 예산</div>
       {total && <BudgetBar item={total} />}
       {alerts.length > 0 && (

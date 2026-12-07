@@ -20,7 +20,7 @@ function signedWon(diff: string): string {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border border-line rounded-lg p-4 space-y-3">
+    <section className="bg-surface-raised border border-line rounded-lg p-4 space-y-3">
       <h3 className="text-sm text-label-alt">{title}</h3>
       {children}
     </section>
@@ -42,7 +42,7 @@ function ChangeList({ items, tone, names }: {
 
 function SummaryCard({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="border border-line rounded-lg p-4">
+    <div className="bg-surface-raised border border-line rounded-lg p-4">
       <div className="text-xs text-label-alt">{label}</div>
       <div className="mt-1 text-xl font-semibold whitespace-nowrap">{value}</div>
       {note && <div className="mt-1 text-xs text-label-alt">{note}</div>}
@@ -92,7 +92,7 @@ export function ReportPage() {
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-8 space-y-4">
       <div className="flex items-center gap-3">
-        <h2 className="text-2xl">{monthTitle(r.month)}</h2>
+        <h2 className="text-2xl font-bold text-label-strong">{monthTitle(r.month)}</h2>
         <Select
           value={r.month}
           onChange={(e) => setParams({ month: e.target.value })}

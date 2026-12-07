@@ -28,7 +28,7 @@ export function Toast({ tone = "positive", children, onClose, duration }: {
     <div className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-4 pointer-events-none">
       <div
         role={tone === "negative" ? "alert" : "status"}
-        className="pointer-events-auto flex items-start gap-3 max-w-md w-full bg-surface-raised border border-line-strong rounded-lg shadow-lg p-3 text-sm"
+        className="pointer-events-auto flex items-start gap-3 max-w-md w-full bg-surface-raised border border-line rounded-lg shadow-xl p-4 text-sm"
       >
         <span className={`${badge.className} font-medium whitespace-nowrap`}>{badge.text}</span>
         <span className="flex-1 min-w-0 break-words text-label">{children}</span>

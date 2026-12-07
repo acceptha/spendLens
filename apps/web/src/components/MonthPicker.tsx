@@ -58,7 +58,7 @@ export function MonthPicker({ month, monthsWithData = [], onSelect }: Props) {
           onClick={toggle}
           aria-haspopup="dialog"
           aria-expanded={open}
-          className="rounded px-2 py-1 hover:bg-surface-hover"
+          className="inline-flex min-h-11 items-center rounded px-3 font-bold text-label-strong hover:bg-surface-hover"
         >
           {monthTitle(month)}
           <span aria-hidden="true" className="ml-1.5 text-sm text-label-alt">▾</span>
@@ -68,7 +68,7 @@ export function MonthPicker({ month, monthsWithData = [], onSelect }: Props) {
         <div
           role="dialog"
           aria-label="달 고르기"
-          className="absolute left-1/2 top-full z-10 mt-1 w-64 -translate-x-1/2 rounded border border-line-strong bg-surface-raised p-3 shadow-lg"
+          className="absolute left-1/2 top-full z-10 mt-1 w-64 -translate-x-1/2 rounded-lg border border-line bg-surface-raised p-3 shadow-xl"
         >
           <div className="mb-2 flex items-center justify-between">
             <Button variant="text" type="button" onClick={() => setYear((y) => y - 1)} aria-label="이전 해" className="px-2">
@@ -93,7 +93,7 @@ export function MonthPicker({ month, monthsWithData = [], onSelect }: Props) {
                   aria-pressed={isCurrent}
                   className={`relative rounded py-2 text-sm hover:bg-surface-hover ${
                     isCurrent
-                      ? "bg-primary text-label-strong hover:bg-primary-strong"
+                      ? "bg-primary text-primary-on hover:bg-primary-strong"
                       : hasData ? "text-label" : "text-label-alt"
                   }`}
                 >
@@ -102,7 +102,7 @@ export function MonthPicker({ month, monthsWithData = [], onSelect }: Props) {
                     <span
                       aria-hidden="true"
                       className={`absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${
-                        isCurrent ? "bg-label-strong" : "bg-primary-label"
+                        isCurrent ? "bg-primary-on" : "bg-primary-label"
                       }`}
                     />
                   )}

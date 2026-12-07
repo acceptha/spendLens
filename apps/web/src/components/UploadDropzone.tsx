@@ -152,7 +152,7 @@ export function UploadTarget({ onFile, uploading = false }: PickProps) {
   const tone = !active
     ? "border-line-strong text-label hover:border-line-emphasis hover:text-label-strong"
     : over
-      ? "border-primary bg-primary text-label-strong"
+      ? "border-primary bg-primary text-primary-on"
       : "border-primary text-primary-label";
   const hint = uploading
     ? "끝나면 다시 올릴 수 있어요"

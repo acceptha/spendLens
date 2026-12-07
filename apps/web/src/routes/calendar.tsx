@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { CalendarGrid } from "../components/CalendarGrid";
 import { MonthPicker } from "../components/MonthPicker";
@@ -50,33 +51,33 @@ export function CalendarPage() {
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-8 space-y-4">
       <div className="flex items-center justify-between">
-        <Button variant="text" size="lg" onClick={() => move(-1)} aria-label="이전 달" className="px-3">
-          <span aria-hidden="true" className="text-3xl leading-8">‹</span>
+        <Button variant="text" size="lg" onClick={() => move(-1)} aria-label="이전 달" className="flex h-11 w-11 items-center justify-center rounded hover:bg-surface-hover">
+          <ChevronLeft aria-hidden="true" className="h-6 w-6" />
         </Button>
         <MonthPicker month={month} monthsWithData={monthsQuery.data} onSelect={goTo} />
-        <Button variant="text" size="lg" onClick={() => move(1)} aria-label="다음 달" className="px-3">
-          <span aria-hidden="true" className="text-3xl leading-8">›</span>
+        <Button variant="text" size="lg" onClick={() => move(1)} aria-label="다음 달" className="flex h-11 w-11 items-center justify-center rounded hover:bg-surface-hover">
+          <ChevronRight aria-hidden="true" className="h-6 w-6" />
         </Button>
       </div>
 
       {isError && <Alert>달력 데이터를 불러오는 중 오류가 발생했습니다.</Alert>}
 
-      <dl className="grid grid-cols-3 border border-line rounded text-center">
+      <dl className="grid grid-cols-3 rounded-lg border border-line bg-surface-raised px-2 py-1">
         <div className="p-2 sm:p-3">
           <dt className="text-xs text-label-alt">수입</dt>
-          <dd className="text-sm sm:text-base text-primary-label tabular-nums whitespace-nowrap">
+          <dd className="text-sm sm:text-base font-bold text-primary-label tabular-nums whitespace-nowrap">
             {formatWon(income)}
           </dd>
         </div>
-        <div className="p-2 sm:p-3 border-x border-line">
+        <div className="p-2 sm:p-3">
           <dt className="text-xs text-label-alt">지출</dt>
-          <dd className="text-sm sm:text-base text-label tabular-nums whitespace-nowrap">
+          <dd className="text-sm sm:text-base font-bold text-label-strong tabular-nums whitespace-nowrap">
             {formatWon(expense)}
           </dd>
         </div>
         <div className="p-2 sm:p-3">
           <dt className="text-xs text-label-alt">합계</dt>
-          <dd className="text-sm sm:text-base text-label-strong tabular-nums whitespace-nowrap">
+          <dd className="text-sm sm:text-base font-bold text-label-strong tabular-nums whitespace-nowrap">
             {formatWon(income - expense)}
           </dd>
         </div>
@@ -101,7 +102,7 @@ export function CalendarPage() {
           <p className="text-sm text-label-alt">날짜를 누르면 그날 거래가 보입니다.</p>
         ) : (
           <>
-            <h3 className="text-base mb-2">{dateTitle(selectedDate)}</h3>
+            <h3 className="text-sm font-medium text-label-alt mb-2">{dateTitle(selectedDate)}</h3>
             {dayTxnsQ.isError ? (
               <Alert>거래를 불러오는 중 오류가 발생했습니다.</Alert>
             ) : dayTxnsQ.isPending ? (
