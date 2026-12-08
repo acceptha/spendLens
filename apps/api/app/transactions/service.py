@@ -1,6 +1,8 @@
+import asyncio
 import hashlib
 import json
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -8,7 +10,12 @@ from zoneinfo import ZoneInfo
 
 import asyncpg
 
+from app.categories.service import hidden_categories, without_hidden
+from app.categorization.cost_type import by_direction
 from app.categorization.merchant import normalize_merchant
+from app.categorization.service import classify as _classify_category
+from app.categorization.service import learned_categories
+from app.db import acquire
 from app.transactions.schemas import TransactionIn
 
 
@@ -46,6 +53,46 @@ def compute_dedup_hash(
         if occurrence > 1:
             payload += f"|#{occurrence}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+_CLASSIFY_CONCURRENCY = 8  # 한 번의 업로드·가져오기가 동시에 여는 분류(LLM) 호출 수
+
+
+async def categorize_transactions(
+    user_id: UUID,
+    txns: list[TransactionIn],
+    *,
+    classify: Callable[[str], Awaitable[str]] = _classify_category,
+) -> None:
+    """저장 전 거래에 카테고리를 채운다(업로드·자동 가져오기 공용). txns를 제자리에서 고친다.
+
+    사용자가 고쳐 둔 분류가 먼저. 자동 분류는 이체의 방향(받은 돈/보낸 돈)을 금액으로 정한다.
+    사용자가 삭제한 기본 카테고리로 분류되면 미분류(수입이면 받은 돈)로 둔다.
+    """
+    async with acquire() as conn:
+        learned = await learned_categories(conn, user_id)
+        hidden = await hidden_categories(conn, user_id)
+    # 분류(Redis·LLM 왕복)는 가맹점당 한 번만, 그리고 동시에 — LLM 호출은 건당 0.5~1초라
+    # 순차로 돌리면 처음 보는 가맹점이 많은 명세서에서 수십 초가 걸린다.
+    pending = list(dict.fromkeys(
+        tx.merchant_raw for tx in txns
+        if normalize_merchant(tx.merchant_raw) not in learned
+    ))
+    limiter = asyncio.Semaphore(_CLASSIFY_CONCURRENCY)
+
+    async def _classify(merchant: str) -> str:
+        async with limiter:
+            return await classify(merchant)
+
+    classified = dict(zip(
+        pending, await asyncio.gather(*(_classify(m) for m in pending)), strict=True
+    ))
+    for tx in txns:
+        tx.category = without_hidden(
+            learned.get(normalize_merchant(tx.merchant_raw))
+            or by_direction(classified[tx.merchant_raw], tx.amount),
+            hidden,
+        )
 
 
 async def insert_transactions(
