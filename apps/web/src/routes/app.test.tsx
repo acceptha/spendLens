@@ -18,6 +18,7 @@ const {
 }));
 vi.mock("../lib/api", () => ({
   fetchCategories: vi.fn().mockResolvedValue([]),
+  fetchConnections: vi.fn().mockResolvedValue({ enabled: false, connections: [] }),
   fetchBuiltinCategories: vi.fn().mockResolvedValue([]),
   fetchTransactions: fetchTransactionsMock,
   fetchMonths: vi.fn(() => Promise.resolve([])),
