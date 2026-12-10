@@ -1,7 +1,8 @@
 """조회 업체(provider) 등록부 — 카드사 내역을 대신 가져다주는 외부 서비스.
 
-지금은 CODEF 하나다. 다른 업체를 붙이려면 같은 함수 세 개(register / unregister /
-fetch_card_approvals)와 INSTITUTIONS를 가진 모듈을 만들어 `_PROVIDERS`에 등록한다.
+지금은 CODEF 하나다. 다른 업체를 붙이려면 같은 함수 네 개(register / unregister /
+fetch_card_approvals / is_login_rejected)와 INSTITUTIONS를 가진 모듈을 만들어 `_PROVIDERS`에
+등록한다.
 
 기관 키(institution)는 `<카드사>_card` 모양이다. 가져온 거래의 source_type은
 `<기관 키>_<업체>`(예: samsung_card_codef)가 되고, 결제수단 자동값이 엑셀로 올린 같은
@@ -46,6 +47,9 @@ class Provider(Protocol):
         self, connected_id: str, institution: str, start: date, end: date
     ) -> list[TransactionIn]:
         """start~end(양 끝 포함)의 카드 승인내역."""
+
+    def is_login_rejected(self, error: ProviderError) -> bool:
+        """카드사가 아이디·비밀번호를 거절해서 난 오류인지 — 반복하면 계정이 잠기는 종류."""
 
 
 def get_provider() -> Provider | None:

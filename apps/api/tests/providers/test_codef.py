@@ -266,3 +266,11 @@ async def test_call_gives_up_after_a_second_401(monkeypatch):
         codef.reset_token_cache()
     assert exc.value.code == "PROVIDER_AUTH_FAILED"
     assert [kind for kind, _ in seen] == ["token", "api", "token", "api"]
+
+
+def test_is_login_rejected_goes_by_what_the_card_company_said():
+    assert codef.is_login_rejected(ProviderError("CF-12801", "비밀번호 오류입니다."))
+    assert codef.is_login_rejected(ProviderError("CF-12100", "아이디 또는 비밀번호를 확인하세요."))
+    assert not codef.is_login_rejected(ProviderError("CF-00401", "토큰 오류"))
+    # 카드사에 닿지 못한 오류는 카드사의 오류 횟수를 늘리지 않는다
+    assert not codef.is_login_rejected(ProviderError("PROVIDER_UNREACHABLE", "password"))

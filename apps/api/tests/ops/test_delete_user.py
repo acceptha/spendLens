@@ -19,8 +19,9 @@ class FakeProvider:
 
 async def _seed_connections(conn) -> None:
     await conn.execute(
-        "INSERT INTO connections (user_id, institution, provider, connected_id) "
-        "SELECT id, i, 'codef', 'cid-1' FROM users, unnest(ARRAY['samsung_card','woori_card']) i"
+        "INSERT INTO connections (user_id, institution, provider, connected_id, expires_at) "
+        "SELECT id, i, 'codef', 'cid-1', now() + interval '6 hours' "
+        "FROM users, unnest(ARRAY['samsung_card','woori_card']) i"
     )
 
 

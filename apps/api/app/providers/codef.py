@@ -154,6 +154,19 @@ async def register(
     return new_id
 
 
+def is_login_rejected(error: ProviderError) -> bool:
+    """카드사가 아이디·비밀번호를 거절한 오류인지.
+
+    CODEF의 오류 코드표를 확인하지 못해 코드로 가리지 않는다. 카드사가 준 설명에 비밀번호·
+    아이디가 언급됐는지로 본다(예: "비밀번호 오류입니다", "아이디 또는 비밀번호를 확인"). 우리
+    쪽 오류(PROVIDER_*)는 카드사에 닿지 못한 것이라 세지 않는다.
+    """
+    if error.code.startswith("PROVIDER_"):
+        return False
+    message = error.message.lower()
+    return any(word in message for word in ("비밀번호", "아이디", "password"))
+
+
 async def unregister(connected_id: str, institution: str) -> None:
     result, data = await _call(
         "/v1/account/delete",

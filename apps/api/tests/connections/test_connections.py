@@ -40,6 +40,9 @@ class FakeProvider:
             raise self.fail_unregister
         self.unregistered.append((connected_id, institution))
 
+    def is_login_rejected(self, error):
+        return "비밀번호" in error.message
+
     async def fetch_card_approvals(self, connected_id, institution, start, end):
         self.fetched.append((connected_id, institution, start, end))
         if self.fail_fetch:
@@ -446,3 +449,170 @@ async def test_shutdown_lets_a_job_that_finishes_in_time_complete(provider):
         await service.shutdown(grace=30)
         state = (await _state(ac, h))["samsung_card"]
     assert (state["state"], state["last_inserted"]) == ("connected", 1)
+
+
+async def _expire(pool, institution="samsung_card"):
+    """연결 유지 시간이 지난 것으로 만든다."""
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE connections SET expires_at = now() - interval '1 minute' "
+            "WHERE institution = $1", institution)
+
+
+async def test_connection_lasts_six_hours(provider):
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+        state = (await _state(ac, h))["samsung_card"]
+    expires = datetime.datetime.fromisoformat(state["expires_at"])
+    left = expires - datetime.datetime.now(datetime.UTC)
+    assert datetime.timedelta(hours=5, minutes=59) < left <= datetime.timedelta(hours=6)
+
+
+async def test_sync_within_the_six_hours_needs_no_login_again(provider):
+    provider.approvals["samsung_card"] = [_txn("12500", "A1")]
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+        provider.approvals["samsung_card"].append(_txn("900", "A2"))
+        r = await ac.post("/connections/sync", headers=h)
+        await service.wait_idle()
+    assert r.json() == {"started": ["samsung_card"]}
+    assert len(provider.registered) == 1  # 로그인 정보는 처음 한 번만 받았다
+
+
+async def test_expired_connection_shows_as_not_connected_and_cannot_sync(provider, test_db_pool):
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+        await _expire(test_db_pool)
+        state = (await _state(ac, h))["samsung_card"]
+        r = await ac.post("/connections/sync", headers=h)
+        await service.wait_idle()
+    assert (state["state"], state["expires_at"]) == ("none", None)
+    assert r.json() == {"started": []}
+    assert len(provider.fetched) == 1  # 처음 연결할 때 한 번뿐
+
+
+async def test_reconnecting_after_expiry_starts_another_six_hours(provider, test_db_pool):
+    provider.approvals["samsung_card"] = [_txn("12500", "A1")]
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+        await _expire(test_db_pool)
+        await _connect(ac, h)
+        state = (await _state(ac, h))["samsung_card"]
+        txns = (await ac.get("/transactions", headers=h)).json()
+    assert state["state"] == "connected"
+    assert [cid for cid, *_ in provider.registered] == [None, "cid-1"]  # 같은 connected_id
+    assert len(txns) == 1  # 다시 연결해도 거래가 두 번 들어가지 않는다
+
+
+async def test_expire_due_removes_the_login_at_the_provider_and_the_row(provider, test_db_pool):
+    """유지 시간이 지나면 조회 업체에 등록된 로그인을 지운다. 가져온 거래는 남는다."""
+    provider.approvals["samsung_card"] = [_txn("12500", "A1")]
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+        await _connect(ac, h, "woori_card")
+        await _expire(test_db_pool)
+
+        assert await service.expire_due(provider) == 1
+        states = await _state(ac, h)
+        txns = (await ac.get("/transactions", headers=h)).json()
+
+    assert provider.unregistered == [("cid-1", "samsung_card")]
+    assert (states["samsung_card"]["state"], states["woori_card"]["state"]) == (
+        "none", "connected")
+    assert len(txns) == 1
+    async with test_db_pool.acquire() as conn:
+        assert await conn.fetch("SELECT institution FROM connections") == [("woori_card",)]
+
+
+async def test_expire_due_keeps_the_row_to_retry_when_the_provider_refuses(
+    provider, test_db_pool
+):
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+        await _expire(test_db_pool)
+        provider.fail_unregister = ProviderError("CF-00401", "토큰 오류")
+        assert await service.expire_due(provider) == 0
+        async with test_db_pool.acquire() as conn:
+            assert await conn.fetchval("SELECT count(*) FROM connections") == 1
+        # 그동안에도 만료된 연결로는 가져올 수 없고, 잠금은 풀려 있다.
+        assert (await _state(ac, h))["samsung_card"]["state"] == "none"
+
+        provider.fail_unregister = None
+        assert await service.expire_due(provider) == 1
+    assert provider.unregistered == [("cid-1", "samsung_card")]
+
+
+async def test_expire_due_leaves_a_connection_that_is_being_reconnected(provider, test_db_pool):
+    async with await _client() as ac:
+        h, me = await _signup_with_id(ac, test_db_pool)
+        await _connect(ac, h)
+        await _expire(test_db_pool)
+        token = await service.claim(me, "samsung_card", "connecting")
+        assert await service.expire_due(provider) == 0
+        await service.release(me, "samsung_card", token)
+    assert provider.unregistered == []
+
+
+async def test_login_failures_are_counted_until_a_connection_succeeds(provider):
+    """카드사가 비밀번호를 거절한 횟수를 보여준다 — 몇 번 더 틀리면 잠기는지 알 수 있게."""
+    async with await _client() as ac:
+        h = await _signup(ac)
+        provider.fail_register = ProviderError("CF-12801", "비밀번호 오류입니다.")
+        await _connect(ac, h)
+        await _connect(ac, h)
+        twice = (await _state(ac, h))["samsung_card"]["login_failures"]
+        other = (await _state(ac, h))["woori_card"]["login_failures"]
+        provider.fail_register = None
+        await _connect(ac, h)
+        after = (await _state(ac, h))["samsung_card"]["login_failures"]
+    assert (twice, other, after) == (2, 0, 0)
+
+
+async def test_failures_that_are_not_about_the_login_are_not_counted(provider):
+    async with await _client() as ac:
+        h = await _signup(ac)
+        provider.fail_register = ProviderError("PROVIDER_UNREACHABLE", "ConnectTimeout")
+        await _connect(ac, h)
+        state = (await _state(ac, h))["samsung_card"]
+    assert (state["login_failures"], state["error"]["code"]) == (0, "PROVIDER_UNREACHABLE")
+
+
+async def test_expiry_loop_keeps_sweeping_even_after_a_failed_round(
+    provider, monkeypatch, test_db_pool
+):
+    """주기 작업은 한 번 실패해도 멈추지 않는다 — 멈추면 로그인이 업체에 계속 남는다."""
+    import app.providers
+
+    rounds = 0
+    real = service.expire_due
+
+    async def flaky(p):
+        nonlocal rounds
+        rounds += 1
+        if rounds == 1:
+            raise RuntimeError("db hiccup")
+        return await real(p)
+
+    monkeypatch.setattr(app.providers, "get_provider", lambda: provider)
+    monkeypatch.setattr(service, "expire_due", flaky)
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+        await _expire(test_db_pool)
+        loop = asyncio.create_task(service.run_expiry_loop(interval=0.01))
+        try:
+            for _ in range(200):
+                if provider.unregistered:
+                    break
+                await asyncio.sleep(0.01)
+        finally:
+            loop.cancel()
+            await asyncio.gather(loop, return_exceptions=True)
+    assert rounds >= 2
+    assert provider.unregistered == [("cid-1", "samsung_card")]

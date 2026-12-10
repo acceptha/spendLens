@@ -24,6 +24,10 @@ class ConnectionOut(BaseModel):
     last_synced_at: datetime | None = None
     last_inserted: int | None = None
     last_skipped: int | None = None
+    # 연결이 끝나는 시각(연결됨일 때만). 지나면 다시 로그인 정보를 넣어 연결해야 한다.
+    expires_at: datetime | None = None
+    # 카드사가 아이디·비밀번호를 거절한 연결 시도 수(연속). 연결에 성공하면 0으로 돌아간다.
+    login_failures: int = 0
     # 마지막 연결 시도 또는 가져오기가 실패했을 때의 오류. 다음에 성공하면 사라진다.
     error: ConnectionErrorOut | None = None
 
