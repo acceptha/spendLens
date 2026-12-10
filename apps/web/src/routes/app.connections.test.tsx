@@ -23,7 +23,8 @@ import { AppPage } from "./app";
 function card(state: string, over: Record<string, unknown> = {}) {
   return {
     institution: "samsung_card", name: "삼성카드", state,
-    last_synced_at: null, last_inserted: null, last_skipped: null, error: null, ...over,
+    last_synced_at: null, last_inserted: null, last_skipped: null,
+    expires_at: null, login_failures: 0, error: null, ...over,
   };
 }
 
@@ -87,6 +88,14 @@ describe("AppPage card connections", () => {
     expect(await screen.findByText("삼성카드: 카드사 점검 중입니다.", {}, { timeout: 5000 }))
       .toBeInTheDocument();
   }, 10000);
+
+  it("asks to reconnect when the six hours ran out while the page was open", async () => {
+    fetchConnectionsMock.mockResolvedValue({ enabled: true, connections: [card("connected")] });
+    startSyncMock.mockResolvedValue({ started: [] });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "지금 가져오기" }));
+    expect(await screen.findByText(/카드 연결 시간이 끝났습니다/)).toBeInTheDocument();
+  });
 
   it("explains when fetching is refused for too many requests", async () => {
     fetchConnectionsMock.mockResolvedValue({ enabled: true, connections: [card("connected")] });

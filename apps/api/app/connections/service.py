@@ -11,6 +11,12 @@ GET /connections 를 다시 물어 상태를 본다.
 - 서버가 내려갈 때(배포·재시작)는 shutdown()이 잠깐 기다렸다가 남은 작업을 취소한다. 취소된
   작업도 잠금은 풀고 끝나므로 화면이 TTL 동안 "가져오는 중"에 머물지 않는다.
 - 연결 실패 사유: 아직 DB 행이 없으므로 Redis `conn:error:{user}:{기관}` 에 잠깐 둔다.
+- 연결은 CONNECTION_HOURS 동안만 유지한다. 그동안은 로그인 정보를 다시 묻지 않고 가져올 수
+  있고, 시간이 지나면 run_expiry_loop()가 업체에 등록된 카드사 로그인을 지우고 행도 지운다.
+  만료된 행은 지워지기 전에도 "연결 안 됨"으로 취급한다.
+- 로그인 거절 횟수: 카드사가 아이디·비밀번호를 거절한 연결 시도를 Redis
+  `conn:badlogin:{user}:{기관}` 에 센다(연결에 성공하면 지운다). 카드사는 여러 번 틀리면 계정을
+  잠그므로 화면이 지금까지 몇 번 틀렸는지 보여준다.
 - 가져오기 실패 사유·마지막 결과: connections 행.
 """
 import asyncio
@@ -37,8 +43,12 @@ FIRST_SYNC_DAYS = 90  # 처음 가져올 때 거슬러 올라가는 기간
 # 취소가 원거래 행의 표시로만 오므로, 이 구간 밖에서 취소된 거래는 취소 행이 생기지 않는다.
 # 겹친 거래는 dedup_hash로 걸러지고 조회 호출 수도 그대로라 넉넉하게 잡는다.
 OVERLAP_DAYS = 30
+CONNECTION_HOURS = 6  # 연결을 유지하는 시간 — 지나면 업체에 등록된 로그인을 지운다
+_EXPIRY_SWEEP_SECONDS = 300  # 만료된 연결을 찾아 지우는 주기
 _BUSY_TTL = 600
 _ERROR_TTL = 600
+# 카드사의 오류 횟수는 시간이 지나도 풀리지 않는다(로그인에 성공해야 풀린다) — 길게 기억한다.
+_BAD_LOGIN_TTL = 30 * 86400
 _SHUTDOWN_GRACE = 5.0  # 초 — 내려갈 때 진행 중인 작업을 기다려 주는 시간
 
 # 잠금 값이 내 토큰으로 끝날 때만 지운다 / 바꾼다 (compare-and-delete, compare-and-set).
@@ -67,12 +77,18 @@ def _error_key(user_id: UUID, institution: str) -> str:
     return f"conn:error:{user_id}:{institution}"
 
 
+def _bad_login_key(user_id: UUID, institution: str) -> str:
+    return f"conn:badlogin:{user_id}:{institution}"
+
+
 def _busy_value(state: str, token: str) -> str:
     return f"{state}|{token}"
 
 
 def _busy_state(value: str | None) -> str | None:
-    return value.split("|", 1)[0] if value else None
+    """화면에 보여줄 진행 상태. 만료 정리 중("expiring")은 사용자의 작업이 아니라 숨긴다."""
+    state = value.split("|", 1)[0] if value else None
+    return state if state in ("connecting", "syncing") else None
 
 
 async def claim(user_id: UUID, institution: str, state: str) -> str | None:
@@ -148,8 +164,9 @@ async def list_connections(
         r["institution"]: r
         for r in await conn.fetch(
             """
-            SELECT institution, last_synced_at, last_error, last_inserted, last_skipped
-            FROM connections WHERE user_id = $1 AND provider = $2
+            SELECT institution, last_synced_at, last_error, last_inserted, last_skipped,
+                   expires_at
+            FROM connections WHERE user_id = $1 AND provider = $2 AND expires_at > now()
             """,
             user_id, provider.NAME,
         )
@@ -158,8 +175,11 @@ async def list_connections(
     async with acquire_redis() as r:
         busy = await r.mget([_busy_key(user_id, k) for k in keys])
         errors = await r.mget([_error_key(user_id, k) for k in keys])
+        bad_logins = await r.mget([_bad_login_key(user_id, k) for k in keys])
     out = []
-    for inst, busy_state, connect_error in zip(provider.INSTITUTIONS, busy, errors, strict=True):
+    for inst, busy_state, connect_error, bad_login in zip(
+        provider.INSTITUTIONS, busy, errors, bad_logins, strict=True
+    ):
         row = rows.get(inst.key)
         error = (row["last_error"] if row else None) or connect_error
         out.append({
@@ -169,6 +189,8 @@ async def list_connections(
             "last_synced_at": row["last_synced_at"] if row else None,
             "last_inserted": row["last_inserted"] if row else None,
             "last_skipped": row["last_skipped"] if row else None,
+            "expires_at": row["expires_at"] if row else None,
+            "login_failures": int(bad_login or 0),
             "error": json.loads(error) if error else None,
         })
     return out
@@ -178,8 +200,8 @@ async def connected_institutions(
     conn: asyncpg.Connection, user_id: UUID, provider: Provider
 ) -> list[str]:
     rows = await conn.fetch(
-        "SELECT institution FROM connections WHERE user_id = $1 AND provider = $2 "
-        "ORDER BY institution",
+        "SELECT institution FROM connections "
+        "WHERE user_id = $1 AND provider = $2 AND expires_at > now() ORDER BY institution",
         user_id, provider.NAME,
     )
     return [r["institution"] for r in rows]
@@ -188,7 +210,10 @@ async def connected_institutions(
 async def _connected_id(
     conn: asyncpg.Connection, user_id: UUID, provider: Provider
 ) -> str | None:
-    """이 사용자가 이 업체에서 쓰는 connected_id — 카드사가 여러 곳이어도 하나다."""
+    """이 사용자가 이 업체에서 쓰는 connected_id — 카드사가 여러 곳이어도 하나다.
+
+    만료됐지만 아직 지워지지 않은 행의 것도 쓴다(업체 쪽에는 그대로 살아 있다).
+    """
     return await conn.fetchval(
         "SELECT connected_id FROM connections WHERE user_id = $1 AND provider = $2 LIMIT 1",
         user_id, provider.NAME,
@@ -226,7 +251,14 @@ async def run_connect(
                 logger.exception("connect failed institution=%s", institution)
             async with acquire_redis() as r:
                 await r.set(_error_key(user_id, institution), _error_json(exc), ex=_ERROR_TTL)
+                if isinstance(exc, ProviderError) and provider.is_login_rejected(exc):
+                    async with r.pipeline(transaction=True) as pipe:
+                        pipe.incr(_bad_login_key(user_id, institution))
+                        pipe.expire(_bad_login_key(user_id, institution), _BAD_LOGIN_TTL)
+                        await pipe.execute()
             return
+        async with acquire_redis() as r:
+            await r.delete(_bad_login_key(user_id, institution))
         await _restate(user_id, institution, token, "syncing")
         handed_over = True
     finally:
@@ -242,13 +274,13 @@ async def _save_connection(
     async with acquire() as conn:
         await conn.execute(
             """
-            INSERT INTO connections (user_id, institution, provider, connected_id)
-            VALUES ($1, $2, $3, $4)
+            INSERT INTO connections (user_id, institution, provider, connected_id, expires_at)
+            VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5))
             ON CONFLICT (user_id, institution) DO UPDATE
               SET provider = EXCLUDED.provider, connected_id = EXCLUDED.connected_id,
-                  last_error = NULL
+                  expires_at = EXCLUDED.expires_at, last_error = NULL
             """,
-            user_id, institution, provider_name, connected_id,
+            user_id, institution, provider_name, connected_id, CONNECTION_HOURS,
         )
 
 
@@ -303,7 +335,8 @@ async def run_sync(provider: Provider, user_id: UUID, institution: str, token: s
         async with acquire() as conn:
             row = await conn.fetchrow(
                 "SELECT connected_id, synced_through FROM connections "
-                "WHERE user_id = $1 AND institution = $2 AND provider = $3",
+                "WHERE user_id = $1 AND institution = $2 AND provider = $3 "
+                "AND expires_at > now()",
                 user_id, institution, provider.NAME,
             )
         if row is None:
@@ -383,3 +416,64 @@ async def disconnect(
     async with acquire_redis() as r:
         await r.delete(_error_key(user_id, institution))
     return True
+
+
+async def expire_due(provider: Provider) -> int:
+    """유지 시간이 지난 연결을 끝낸다 — 업체에 등록된 로그인을 지우고 행을 지운다. 끝낸 수.
+
+    업체가 삭제를 거절하면 행을 남겨 다음 주기에 다시 시도한다(행이 있어야 지울 수 있다).
+    그동안에도 만료된 행으로는 가져올 수 없다.
+    """
+    async with acquire() as conn:
+        due = await conn.fetch(
+            "SELECT user_id, institution FROM connections "
+            "WHERE provider = $1 AND expires_at <= now() ORDER BY expires_at",
+            provider.NAME,
+        )
+    ended = 0
+    for row in due:
+        user_id, institution = row["user_id"], row["institution"]
+        # 사용자가 마침 다시 연결하는 중이면 건드리지 않는다 — 다음 주기에 다시 본다.
+        token = await claim(user_id, institution, "expiring")
+        if token is None:
+            continue
+        try:
+            async with acquire() as conn:
+                # 잠금을 얻은 뒤 다시 확인 — 그 사이 다시 연결해 시간이 늘었을 수 있다.
+                connected_id = await conn.fetchval(
+                    "SELECT connected_id FROM connections WHERE user_id = $1 "
+                    "AND institution = $2 AND provider = $3 AND expires_at <= now()",
+                    user_id, institution, provider.NAME,
+                )
+                if connected_id is None:
+                    continue
+                await provider.unregister(connected_id, institution)
+                await conn.execute(
+                    "DELETE FROM connections WHERE user_id = $1 AND institution = $2",
+                    user_id, institution,
+                )
+            ended += 1
+        except ProviderError as exc:
+            logger.warning(
+                "could not end expired connection institution=%s code=%s (will retry)",
+                institution, exc.code,
+            )
+        finally:
+            await release(user_id, institution, token)
+    return ended
+
+
+async def run_expiry_loop(interval: float = _EXPIRY_SWEEP_SECONDS) -> None:
+    """만료된 연결을 주기적으로 끝낸다. 서버가 떠 있는 동안 돈다(main.lifespan이 시작·취소)."""
+    from app.providers import get_provider
+
+    while True:
+        try:
+            provider = get_provider()
+            if provider is not None:
+                ended = await expire_due(provider)
+                if ended:
+                    logger.info("ended %d expired card connection(s)", ended)
+        except Exception:  # noqa: BLE001 — 한 번 실패해도 다음 주기는 돈다
+            logger.exception("expiry sweep failed")
+        await asyncio.sleep(interval)

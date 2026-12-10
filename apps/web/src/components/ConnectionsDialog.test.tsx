@@ -17,7 +17,8 @@ import { ConnectionsDialog } from "./ConnectionsDialog";
 function row(over: Partial<ConnectionRow> = {}): ConnectionRow {
   return {
     institution: "samsung_card", name: "삼성카드", state: "none",
-    last_synced_at: null, last_inserted: null, last_skipped: null, error: null, ...over,
+    last_synced_at: null, last_inserted: null, last_skipped: null,
+    expires_at: null, login_failures: 0, error: null, ...over,
   };
 }
 
@@ -102,6 +103,30 @@ describe("ConnectionsDialog", () => {
   it("shows the card company's own message when the last attempt failed", () => {
     open([row({ error: { code: "CF-12801", message: "비밀번호 오류입니다." } })]);
     expect(item("삼성카드").getByText("비밀번호 오류입니다.")).toBeInTheDocument();
+  });
+
+  it("says until when a connection lasts", () => {
+    const tomorrow = new Date(Date.now() + 86400000);
+    tomorrow.setHours(2, 30, 0, 0);
+    open([row({ state: "connected", expires_at: tomorrow.toISOString() })]);
+    const until = `${tomorrow.getMonth() + 1}월 ${tomorrow.getDate()}일 02:30까지 유지`;
+    expect(item("삼성카드").getByText(`연결됨 · ${until}`)).toBeInTheDocument();
+    expect(screen.getByText(/연결은 6시간 동안\s+유지되고/)).toBeInTheDocument();
+  });
+
+  it("warns how many times the card company rejected the login", () => {
+    open([
+      row({ login_failures: 2, error: { code: "CF-12801", message: "비밀번호 오류입니다." } }),
+      row({ institution: "woori_card", name: "우리카드", login_failures: 3 }),
+      row({ institution: "nh_card", name: "NH농협카드" }),
+    ]);
+    const samsung = item("삼성카드").getByRole("status");
+    expect(samsung).toHaveTextContent("주의");
+    expect(samsung).toHaveTextContent("연속 2번 거절했습니다");
+    expect(samsung).toHaveTextContent("보통 5번 틀리면 계정을 잠급니다");
+    expect(samsung).not.toHaveTextContent("카드사 홈페이지에서 직접 로그인");
+    expect(item("우리카드").getByRole("status")).toHaveTextContent("카드사 홈페이지에서 직접 로그인");
+    expect(item("NH농협카드").queryByRole("status")).toBeNull();
   });
 
   it("disconnects only after confirming", async () => {

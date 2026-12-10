@@ -1,11 +1,14 @@
 import { describe, it, expect } from "vitest";
 import type { ConnectionRow } from "./api";
-import { connectionErrorText, connectionRequestError, finishedMessage } from "./connectionMessages";
+import {
+  connectionErrorText, connectionRequestError, expiresAtText, finishedMessage, loginFailureText,
+} from "./connectionMessages";
 
 function row(over: Partial<ConnectionRow> = {}): ConnectionRow {
   return {
     institution: "samsung_card", name: "삼성카드", state: "connected",
-    last_synced_at: null, last_inserted: 0, last_skipped: 0, error: null, ...over,
+    last_synced_at: null, last_inserted: 0, last_skipped: 0,
+    expires_at: null, login_failures: 0, error: null, ...over,
   };
 }
 
@@ -46,5 +49,29 @@ describe("finishedMessage", () => {
       row({ name: "우리카드", error: { code: "CF-12100", message: "카드사 점검 중입니다." } }),
     ]);
     expect(msg).toEqual({ tone: "negative", text: "우리카드: 카드사 점검 중입니다." });
+  });
+});
+
+describe("expiresAtText", () => {
+  const now = new Date(2026, 11, 8, 14, 30);
+  it("says 오늘 when the connection ends the same day", () => {
+    expect(expiresAtText(new Date(2026, 11, 8, 20, 30).toISOString(), now)).toBe("오늘 20:30");
+  });
+  it("gives the date when it ends after midnight", () => {
+    expect(expiresAtText(new Date(2026, 11, 9, 2, 5).toISOString(), now)).toBe("12월 9일 02:05");
+  });
+});
+
+describe("loginFailureText", () => {
+  it("says nothing when the login was never rejected", () => {
+    expect(loginFailureText(0)).toBeNull();
+  });
+  it("counts rejections and reminds when the card company locks", () => {
+    expect(loginFailureText(1)).toBe(
+      "이 카드사가 로그인 정보를 연속 1번 거절했습니다. 카드사는 보통 5번 틀리면 계정을 잠급니다.");
+  });
+  it("asks to check on the card site from the third rejection", () => {
+    expect(loginFailureText(2)).not.toMatch(/직접 로그인/);
+    expect(loginFailureText(3)).toMatch(/카드사 홈페이지에서 직접 로그인해 확인/);
   });
 });

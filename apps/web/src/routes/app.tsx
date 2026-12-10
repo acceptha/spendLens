@@ -16,7 +16,9 @@ import type { CostType } from "../lib/categories";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { paymentLabel, paymentOptions } from "../lib/paymentMethods";
 import { uploadErrorMessage, uploadSuccessMessage } from "../lib/uploadMessages";
-import { connectionRequestError, finishedMessage } from "../lib/connectionMessages";
+import {
+  connectionRequestError, finishedMessage, NOTHING_TO_SYNC_TEXT,
+} from "../lib/connectionMessages";
 import {
   TXN_PAGE_SIZE,
   useTransactions,
@@ -160,6 +162,10 @@ export function AppPage() {
             onClick={() => {
               setToast(null);
               startSync.mutate(undefined, {
+                // 화면을 띄워 둔 사이 연결 유지 시간이 지났으면 시작된 카드사가 없다.
+                onSuccess: ({ started }) => {
+                  if (started.length === 0) setToast({ tone: "negative", text: NOTHING_TO_SYNC_TEXT });
+                },
                 onError: (err) => setToast({ tone: "negative", text: connectionRequestError(err) }),
               });
             }}

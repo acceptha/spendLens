@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 from contextlib import asynccontextmanager
 
@@ -38,7 +40,12 @@ async def lifespan(app: FastAPI):
     async with acquire() as conn:
         await ensure_admin_user(conn)
     logger.info("startup complete; admin seeded; redis ready")
+    # 유지 시간이 지난 카드사 연결을 끝내는 주기 작업.
+    expiry = asyncio.create_task(connections_service.run_expiry_loop())
     yield
+    expiry.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await expiry
     # 풀을 닫기 전에 — 진행 중인 카드 연결·가져오기가 잠금을 풀고 끝나게 한다.
     await connections_service.shutdown()
     await close_redis()
