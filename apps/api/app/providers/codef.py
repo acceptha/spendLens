@@ -82,17 +82,24 @@ async def _access_token(client: httpx.AsyncClient) -> str:
 async def _call(path: str, body: dict[str, Any]) -> tuple[dict[str, Any], Any]:
     """CODEF 호출. (result, data)를 돌려준다 — result.code 판정은 호출자가 한다."""
     async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-        token = await _access_token(client)
-        try:
-            r = await client.post(
-                settings.codef_api_base + path,
-                content=urllib.parse.quote(json.dumps(body)),
-                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-            )
-        except httpx.HTTPError as exc:
-            raise ProviderError("PROVIDER_UNREACHABLE", type(exc).__name__) from exc
-    if r.status_code == 401:
-        reset_token_cache()
+        # 캐시해 둔 토큰이 그 사이 무효가 됐으면(401) 새로 받아 한 번만 다시 부른다.
+        for attempt in (1, 2):
+            token = await _access_token(client)
+            try:
+                r = await client.post(
+                    settings.codef_api_base + path,
+                    content=urllib.parse.quote(json.dumps(body)),
+                    headers={
+                        "Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                    },
+                )
+            except httpx.HTTPError as exc:
+                raise ProviderError("PROVIDER_UNREACHABLE", type(exc).__name__) from exc
+            if r.status_code != 401:
+                break
+            reset_token_cache()
+            if attempt == 2:
+                raise ProviderError("PROVIDER_AUTH_FAILED", "HTTP 401")
     try:
         parsed = json.loads(urllib.parse.unquote_plus(r.text))
         return parsed["result"], parsed.get("data")

@@ -55,10 +55,12 @@ async def connect(
     _require_institution(provider, body.institution)
     await rate_limit.check(
         "connect", str(user_id), max_attempts=_CONNECT_MAX_PER_HOUR, window_seconds=3600)
-    if not await service.claim(user_id, body.institution, "connecting"):
+    token = await service.claim(user_id, body.institution, "connecting")
+    if token is None:
         raise HTTPException(status_code=409, detail="CONNECTION_BUSY")
     service.spawn(service.run_connect(
-        provider, user_id, body.institution, body.login_id, body.password.get_secret_value()))
+        provider, user_id, body.institution, body.login_id, body.password.get_secret_value(),
+        token))
 
 
 @router.post("/sync", status_code=202, response_model=SyncStartResponse,
@@ -74,8 +76,9 @@ async def sync(
     started = []
     for institution in institutions:
         # 이미 진행 중인 카드사는 건너뛴다.
-        if await service.claim(user_id, institution, "syncing"):
-            service.spawn(service.run_sync(provider, user_id, institution))
+        token = await service.claim(user_id, institution, "syncing")
+        if token is not None:
+            service.spawn(service.run_sync(provider, user_id, institution, token))
             started.append(institution)
     return SyncStartResponse(started=started)
 
@@ -87,7 +90,8 @@ async def disconnect(
 ) -> None:
     provider = _provider_or_404()
     _require_institution(provider, institution)
-    if not await service.claim(user_id, institution, "syncing"):
+    token = await service.claim(user_id, institution, "syncing")
+    if token is None:
         raise HTTPException(status_code=409, detail="CONNECTION_BUSY")
     try:
         async with acquire() as conn:
@@ -98,6 +102,6 @@ async def disconnect(
             detail={"error": "DISCONNECT_FAILED", "code": exc.code, "message": exc.message},
         ) from exc
     finally:
-        await service.release(user_id, institution)
+        await service.release(user_id, institution, token)
     if not found:
         raise HTTPException(status_code=404, detail="NOT_CONNECTED")

@@ -8,6 +8,7 @@ from app.auth.routes import router as auth_router
 from app.auth.seed import ensure_admin_user
 from app.budgets.routes import router as budgets_router
 from app.categories.routes import router as categories_router
+from app.connections import service as connections_service
 from app.connections.routes import router as connections_router
 from app.dashboard.routes import router as dashboard_router
 from app.db import acquire, close_pool, init_pool
@@ -38,6 +39,8 @@ async def lifespan(app: FastAPI):
         await ensure_admin_user(conn)
     logger.info("startup complete; admin seeded; redis ready")
     yield
+    # 풀을 닫기 전에 — 진행 중인 카드 연결·가져오기가 잠금을 풀고 끝나게 한다.
+    await connections_service.shutdown()
     await close_redis()
     await close_pool()
     logger.info("shutdown complete")

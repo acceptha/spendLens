@@ -4,8 +4,12 @@
 두면 프록시 타임아웃에 걸리므로, 연결과 가져오기는 **백그라운드 작업**으로 돌리고 화면은
 GET /connections 를 다시 물어 상태를 본다.
 
-- 진행 중 표시: Redis `conn:busy:{user}:{기관}` = connecting | syncing (TTL — 서버가 중간에
-  죽어도 스스로 풀린다). 같은 기관의 작업이 겹치지 않게 하는 잠금이기도 하다.
+- 진행 중 표시: Redis `conn:busy:{user}:{기관}` = `<connecting|syncing>|<작업 토큰>` (TTL —
+  서버가 중간에 죽어도 스스로 풀린다). 같은 기관의 작업이 겹치지 않게 하는 잠금이기도 하다.
+  토큰은 잠금의 주인을 가린다 — TTL이 지나 다른 작업이 새로 잡은 잠금을, 늦게 끝난 앞 작업이
+  지우지 못하게.
+- 서버가 내려갈 때(배포·재시작)는 shutdown()이 잠깐 기다렸다가 남은 작업을 취소한다. 취소된
+  작업도 잠금은 풀고 끝나므로 화면이 TTL 동안 "가져오는 중"에 머물지 않는다.
 - 연결 실패 사유: 아직 DB 행이 없으므로 Redis `conn:error:{user}:{기관}` 에 잠깐 둔다.
 - 가져오기 실패 사유·마지막 결과: connections 행.
 """
@@ -29,9 +33,28 @@ from app.transactions.service import categorize_transactions, insert_transaction
 logger = logging.getLogger(__name__)
 
 FIRST_SYNC_DAYS = 90  # 처음 가져올 때 거슬러 올라가는 기간
-OVERLAP_DAYS = 7      # 이후에는 지난번 끝에서 이만큼 겹쳐 받는다 — 늦게 올라온 승인·취소를 잡는다
+# 이후에는 지난번 끝에서 이만큼 겹쳐 받는다 — 늦게 올라온 승인·취소를 잡는다. 우리·NH농협카드는
+# 취소가 원거래 행의 표시로만 오므로, 이 구간 밖에서 취소된 거래는 취소 행이 생기지 않는다.
+# 겹친 거래는 dedup_hash로 걸러지고 조회 호출 수도 그대로라 넉넉하게 잡는다.
+OVERLAP_DAYS = 30
 _BUSY_TTL = 600
 _ERROR_TTL = 600
+_SHUTDOWN_GRACE = 5.0  # 초 — 내려갈 때 진행 중인 작업을 기다려 주는 시간
+
+# 잠금 값이 내 토큰으로 끝날 때만 지운다 / 바꾼다 (compare-and-delete, compare-and-set).
+# ARGV[1] = "|<토큰>" — 상태 표시(connecting → syncing)가 바뀌었어도 토큰이 같으면 내 것이다.
+_RELEASE_LUA = """
+local v = redis.call('get', KEYS[1])
+if v and string.sub(v, -string.len(ARGV[1])) == ARGV[1] then return redis.call('del', KEYS[1]) end
+return 0
+"""
+_RESTATE_LUA = """
+local v = redis.call('get', KEYS[1])
+if v and string.sub(v, -string.len(ARGV[1])) == ARGV[1] then
+  return redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3])
+end
+return false
+"""
 
 _tasks: set[asyncio.Task[None]] = set()
 
@@ -44,15 +67,41 @@ def _error_key(user_id: UUID, institution: str) -> str:
     return f"conn:error:{user_id}:{institution}"
 
 
-async def claim(user_id: UUID, institution: str, state: str) -> bool:
-    """이 기관의 작업을 맡는다. 이미 진행 중이면 False."""
-    async with acquire_redis() as r:
-        return bool(await r.set(_busy_key(user_id, institution), state, nx=True, ex=_BUSY_TTL))
+def _busy_value(state: str, token: str) -> str:
+    return f"{state}|{token}"
 
 
-async def release(user_id: UUID, institution: str) -> None:
+def _busy_state(value: str | None) -> str | None:
+    return value.split("|", 1)[0] if value else None
+
+
+async def claim(user_id: UUID, institution: str, state: str) -> str | None:
+    """이 기관의 작업을 맡는다. 맡았으면 작업 토큰, 이미 진행 중이면 None.
+
+    토큰은 release()·작업 함수에 그대로 넘긴다.
+    """
+    token = uuid4().hex
     async with acquire_redis() as r:
-        await r.delete(_busy_key(user_id, institution))
+        ok = await r.set(
+            _busy_key(user_id, institution), _busy_value(state, token), nx=True, ex=_BUSY_TTL)
+    return token if ok else None
+
+
+async def release(user_id: UUID, institution: str, token: str) -> None:
+    """내가 잡은 잠금만 푼다 — TTL이 지나 다른 작업이 새로 잡은 잠금은 그대로 둔다."""
+    async with acquire_redis() as r:
+        # execute_command — redis-py의 eval()은 동기·비동기 겸용 타입이라 타입 검사에 걸린다.
+        await r.execute_command(
+            "EVAL", _RELEASE_LUA, 1, _busy_key(user_id, institution), f"|{token}")
+
+
+async def _restate(user_id: UUID, institution: str, token: str, state: str) -> None:
+    """내 잠금의 상태 표시를 바꾸고 TTL을 새로 건다. 잠금이 이미 남의 것이면 건드리지 않는다."""
+    async with acquire_redis() as r:
+        await r.execute_command(
+            "EVAL", _RESTATE_LUA, 1, _busy_key(user_id, institution),
+            f"|{token}", _busy_value(state, token), _BUSY_TTL,
+        )
 
 
 def spawn(coro: Any) -> None:
@@ -66,6 +115,24 @@ async def wait_idle() -> None:
     """진행 중인 작업이 모두 끝날 때까지 기다린다(테스트용)."""
     while _tasks:
         await asyncio.gather(*list(_tasks), return_exceptions=True)
+
+
+async def shutdown(grace: float = _SHUTDOWN_GRACE) -> None:
+    """서버가 내려갈 때: 진행 중인 작업을 grace초 기다리고, 남은 것은 취소한다.
+
+    DB·Redis 풀을 닫기 **전에** 부른다 — 취소된 작업이 잠금을 풀려면 Redis가 살아 있어야 한다.
+    카드사 조회는 수십 초가 걸려 다 기다릴 수는 없다. 취소된 가져오기는 아무것도 저장하지 않은
+    채 끝나고(저장은 한 트랜잭션), 사용자가 다시 누르면 같은 구간을 다시 받는다.
+    """
+    tasks = list(_tasks)
+    if not tasks:
+        return
+    _, pending = await asyncio.wait(tasks, timeout=grace)
+    if pending:
+        logger.warning("shutdown: cancelling %d connection job(s)", len(pending))
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
 
 
 def _error_json(exc: Exception) -> str:
@@ -98,7 +165,7 @@ async def list_connections(
         out.append({
             "institution": inst.key,
             "name": inst.name,
-            "state": busy_state or ("connected" if row else "none"),
+            "state": _busy_state(busy_state) or ("connected" if row else "none"),
             "last_synced_at": row["last_synced_at"] if row else None,
             "last_inserted": row["last_inserted"] if row else None,
             "last_skipped": row["last_skipped"] if row else None,
@@ -129,36 +196,67 @@ async def _connected_id(
 
 
 async def run_connect(
-    provider: Provider, user_id: UUID, institution: str, login_id: str, password: str
+    provider: Provider, user_id: UUID, institution: str, login_id: str, password: str,
+    token: str,
 ) -> None:
     """카드사를 연결하고 이어서 첫 가져오기까지 한다. claim()을 얻은 뒤 spawn으로 부른다."""
+    handed_over = False  # 잠금을 run_sync에 넘겼는지 — 넘겼으면 푸는 것도 run_sync가 한다
     try:
-        async with acquire_redis() as r:
-            await r.delete(_error_key(user_id, institution))
-        async with acquire() as conn:
-            existing = await _connected_id(conn, user_id, provider)
-        connected_id = await provider.register(existing, institution, login_id, password)
-        async with acquire() as conn:
-            await conn.execute(
-                """
-                INSERT INTO connections (user_id, institution, provider, connected_id)
-                VALUES ($1, $2, $3, $4)
-                ON CONFLICT (user_id, institution) DO UPDATE
-                  SET provider = EXCLUDED.provider, connected_id = EXCLUDED.connected_id,
-                      last_error = NULL
-                """,
-                user_id, institution, provider.NAME, connected_id,
-            )
-    except Exception as exc:  # noqa: BLE001 — 어떤 실패든 사유를 남기고 잠금을 푼다
-        if not isinstance(exc, ProviderError):
-            logger.exception("connect failed institution=%s", institution)
-        async with acquire_redis() as r:
-            await r.set(_error_key(user_id, institution), _error_json(exc), ex=_ERROR_TTL)
-        await release(user_id, institution)
-        return
-    async with acquire_redis() as r:
-        await r.set(_busy_key(user_id, institution), "syncing", ex=_BUSY_TTL)
-    await run_sync(provider, user_id, institution)
+        try:
+            async with acquire_redis() as r:
+                await r.delete(_error_key(user_id, institution))
+            async with acquire() as conn:
+                existing = await _connected_id(conn, user_id, provider)
+                had_row = await conn.fetchval(
+                    "SELECT true FROM connections WHERE user_id = $1 AND institution = $2",
+                    user_id, institution,
+                )
+            connected_id = await provider.register(existing, institution, login_id, password)
+            try:
+                await _save_connection(user_id, institution, provider.NAME, connected_id)
+            except Exception:
+                # 업체에는 로그인이 등록됐는데 우리 쪽에 기록을 못 남겼다. 그대로 두면 지울
+                # 방법(connected_id)을 잃은 채 로그인만 업체에 남으므로 되돌린다. 원래 연결돼
+                # 있던 기관을 다시 연결하던 중이었다면 기존 연결이 살아 있으니 건드리지 않는다.
+                if not had_row:
+                    await _unregister_quietly(provider, connected_id, institution)
+                raise
+        except Exception as exc:  # noqa: BLE001 — 어떤 실패든 사유를 남긴다
+            if not isinstance(exc, ProviderError):
+                logger.exception("connect failed institution=%s", institution)
+            async with acquire_redis() as r:
+                await r.set(_error_key(user_id, institution), _error_json(exc), ex=_ERROR_TTL)
+            return
+        await _restate(user_id, institution, token, "syncing")
+        handed_over = True
+    finally:
+        # 취소(서버 종료)로 빠져나갈 때도 잠금은 푼다.
+        if not handed_over:
+            await release(user_id, institution, token)
+    await run_sync(provider, user_id, institution, token)
+
+
+async def _save_connection(
+    user_id: UUID, institution: str, provider_name: str, connected_id: str
+) -> None:
+    async with acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO connections (user_id, institution, provider, connected_id)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT (user_id, institution) DO UPDATE
+              SET provider = EXCLUDED.provider, connected_id = EXCLUDED.connected_id,
+                  last_error = NULL
+            """,
+            user_id, institution, provider_name, connected_id,
+        )
+
+
+async def _unregister_quietly(provider: Provider, connected_id: str, institution: str) -> None:
+    try:
+        await provider.unregister(connected_id, institution)
+    except Exception:  # noqa: BLE001 — 되돌리기는 최선만 다한다. 원래 오류를 가리지 않는다
+        logger.exception("could not roll back provider registration institution=%s", institution)
 
 
 async def _drop_already_uploaded(
@@ -199,7 +297,7 @@ async def _drop_already_uploaded(
     return kept, len(txns) - len(kept)
 
 
-async def run_sync(provider: Provider, user_id: UUID, institution: str) -> None:
+async def run_sync(provider: Provider, user_id: UUID, institution: str, token: str) -> None:
     """한 카드사의 승인내역을 가져와 저장한다. claim()을 얻은 뒤 spawn으로 부른다."""
     try:
         async with acquire() as conn:
@@ -261,7 +359,7 @@ async def run_sync(provider: Provider, user_id: UUID, institution: str) -> None:
                     user_id, institution, _error_json(exc),
                 )
     finally:
-        await release(user_id, institution)
+        await release(user_id, institution, token)
 
 
 async def disconnect(

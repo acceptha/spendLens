@@ -3,6 +3,7 @@ import base64
 import datetime
 from decimal import Decimal
 
+import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -219,3 +220,49 @@ async def test_fetch_card_approvals_raises_on_provider_error(calls):
         await codef.fetch_card_approvals(
             "cid-1", "nh_card", datetime.date(2026, 12, 1), datetime.date(2026, 12, 8))
     assert exc.value.code == "CF-12100"
+
+
+def _fake_codef_http(monkeypatch, api_statuses: list[int]):
+    """codef가 쓰는 httpx 클라이언트를 가짜 서버에 붙인다. api_statuses 순서대로 응답한다."""
+    seen: list[tuple[str, str | None]] = []
+    issued = iter(["token-1", "token-2", "token-3"])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "oauth.codef.io":
+            seen.append(("token", None))
+            return httpx.Response(200, json={"access_token": next(issued), "expires_in": 3600})
+        seen.append(("api", request.headers["Authorization"]))
+        status = api_statuses.pop(0)
+        if status == 401:
+            return httpx.Response(401, text="")
+        return httpx.Response(200, text='{"result": {"code": "CF-00000"}, "data": {"ok": 1}}')
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        codef.httpx, "AsyncClient",
+        lambda **kw: real_client(transport=httpx.MockTransport(handler)),
+    )
+    codef.reset_token_cache()
+    return seen
+
+
+async def test_call_gets_a_new_token_and_retries_once_when_the_cached_one_is_rejected(monkeypatch):
+    seen = _fake_codef_http(monkeypatch, [401, 200])
+    try:
+        result, data = await codef._call("/v1/x", {})
+    finally:
+        codef.reset_token_cache()
+    assert (result["code"], data) == ("CF-00000", {"ok": 1})
+    assert seen == [
+        ("token", None), ("api", "Bearer token-1"), ("token", None), ("api", "Bearer token-2")]
+
+
+async def test_call_gives_up_after_a_second_401(monkeypatch):
+    seen = _fake_codef_http(monkeypatch, [401, 401])
+    try:
+        with pytest.raises(ProviderError) as exc:
+            await codef._call("/v1/x", {})
+    finally:
+        codef.reset_token_cache()
+    assert exc.value.code == "PROVIDER_AUTH_FAILED"
+    assert [kind for kind, _ in seen] == ["token", "api", "token", "api"]

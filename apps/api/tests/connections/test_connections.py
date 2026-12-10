@@ -1,4 +1,5 @@
 """카드사 연결·가져오기 — 조회 업체는 가짜로 바꾼다(실제 CODEF 호출 없음)."""
+import asyncio
 import datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -10,6 +11,7 @@ from httpx import ASGITransport
 from app.connections import routes, service
 from app.main import app
 from app.providers import Institution, ProviderError
+from app.redis_client import acquire_redis
 from app.transactions.schemas import TransactionIn
 from app.transactions.service import today_kst
 
@@ -205,7 +207,7 @@ async def test_second_institution_reuses_the_connected_id(provider):
         (None, "samsung_card"), ("cid-1", "woori_card")]
 
 
-async def test_sync_adds_only_new_rows_and_overlaps_the_last_week(provider):
+async def test_sync_adds_only_new_rows_and_overlaps_the_last_30_days(provider):
     provider.approvals["samsung_card"] = [_txn("12500", "A1")]
     async with await _client() as ac:
         h = await _signup(ac)
@@ -220,7 +222,7 @@ async def test_sync_adds_only_new_rows_and_overlaps_the_last_week(provider):
     assert (state["last_inserted"], state["last_skipped"]) == (1, 1)
     assert len(txns) == 2
     _, _, start, end = provider.fetched[-1]
-    assert end - start == datetime.timedelta(days=7)
+    assert end - start == datetime.timedelta(days=30)
 
 
 async def test_sync_adds_a_cancel_row_when_an_imported_approval_is_canceled_later(provider):
@@ -357,3 +359,90 @@ async def test_disconnect_keeps_the_connection_when_the_provider_refuses(provide
     assert r.json()["detail"] == {
         "error": "DISCONNECT_FAILED", "code": "CF-00401", "message": "토큰 오류"}
     assert state["state"] == "connected"
+
+
+async def test_connect_rolls_back_the_provider_login_when_it_cannot_be_recorded(
+    provider, monkeypatch, test_db_pool
+):
+    """업체 등록은 됐는데 우리 쪽 저장이 실패하면, 지울 방법을 잃기 전에 업체 등록을 되돌린다."""
+    async def broken_save(*args):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(service, "_save_connection", broken_save)
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+        state = (await _state(ac, h))["samsung_card"]
+
+    assert provider.unregistered == [("cid-1", "samsung_card")]
+    assert (state["state"], state["error"]) == ("none", {"code": "INTERNAL", "message": ""})
+    async with test_db_pool.acquire() as conn:
+        assert await conn.fetchval("SELECT count(*) FROM connections") == 0
+
+
+async def test_reconnect_failure_to_record_leaves_the_existing_login_alone(provider, monkeypatch):
+    """이미 연결된 기관을 다시 연결하다 저장이 실패하면 기존 연결의 로그인은 지우지 않는다."""
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+
+        async def broken_save(*args):
+            raise RuntimeError("db down")
+
+        monkeypatch.setattr(service, "_save_connection", broken_save)
+        await _connect(ac, h)
+        state = (await _state(ac, h))["samsung_card"]
+
+    assert provider.unregistered == []
+    assert state["state"] == "connected"
+
+
+async def test_release_leaves_a_lock_that_another_job_took_over(provider, test_db_pool):
+    """TTL이 지나 다른 작업이 새로 잡은 잠금을, 늦게 끝난 앞 작업이 풀지 못한다."""
+    async with await _client() as ac:
+        h, me = await _signup_with_id(ac, test_db_pool)
+        stale = await service.claim(me, "samsung_card", "syncing")
+        async with acquire_redis() as r:  # 앞 작업의 잠금이 만료됐다
+            await r.delete(service._busy_key(me, "samsung_card"))
+        current = await service.claim(me, "samsung_card", "syncing")
+        assert stale and current and stale != current
+
+        await service.release(me, "samsung_card", stale)
+        assert (await _state(ac, h))["samsung_card"]["state"] == "syncing"
+
+        await service.release(me, "samsung_card", current)
+        assert (await _state(ac, h))["samsung_card"]["state"] == "none"
+
+
+async def test_shutdown_cancels_a_running_job_and_frees_its_lock(provider, monkeypatch):
+    """배포·재시작으로 서버가 내려가도 화면이 "가져오는 중"에 묶이지 않는다."""
+    started = asyncio.Event()
+
+    async def never_returns(*args):
+        started.set()
+        await asyncio.sleep(3600)
+
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await _connect(ac, h)
+        monkeypatch.setattr(provider, "fetch_card_approvals", never_returns)
+        await ac.post("/connections/sync", headers=h)
+        await started.wait()
+        assert (await _state(ac, h))["samsung_card"]["state"] == "syncing"
+
+        await service.shutdown(grace=0.05)
+        state = (await _state(ac, h))["samsung_card"]
+
+    assert not service._tasks
+    assert state["state"] == "connected"
+
+
+async def test_shutdown_lets_a_job_that_finishes_in_time_complete(provider):
+    provider.approvals["samsung_card"] = [_txn("12500", "A1")]
+    async with await _client() as ac:
+        h = await _signup(ac)
+        await ac.post("/connections", headers=h, json={
+            "institution": "samsung_card", "login_id": "myid", "password": "s3cret!"})
+        await service.shutdown(grace=30)
+        state = (await _state(ac, h))["samsung_card"]
+    assert (state["state"], state["last_inserted"]) == ("connected", 1)
