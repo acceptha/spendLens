@@ -10,11 +10,13 @@ import { TransactionList } from "../components/TransactionList";
 import { FilterBar } from "../components/FilterBar";
 import { ManualEntryForm } from "../components/ManualEntryForm";
 import { CategoryManager } from "../components/CategoryManager";
+import { ConnectionsDialog } from "../components/ConnectionsDialog";
 import { SameMerchantBanner, type SameMerchantOffer } from "../components/SameMerchantBanner";
 import type { CostType } from "../lib/categories";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { paymentLabel, paymentOptions } from "../lib/paymentMethods";
 import { uploadErrorMessage, uploadSuccessMessage } from "../lib/uploadMessages";
+import { connectionRequestError, finishedMessage } from "../lib/connectionMessages";
 import {
   TXN_PAGE_SIZE,
   useTransactions,
@@ -27,6 +29,8 @@ import {
   useCustomCategories,
   useBuiltinCategories,
   useCreateCategory,
+  useConnections,
+  useStartSync,
 } from "../lib/queries";
 
 export function AppPage() {
@@ -85,6 +89,10 @@ export function AppPage() {
   const [toast, setToast] = useState<{ tone: "positive" | "negative"; text: string } | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
   const [uploadingName, setUploadingName] = useState<string | null>(null);
+  // 카드사 연결(서버에 조회 업체 키가 있을 때만 보인다). 연결·가져오기가 끝나면 결과를 알린다.
+  const [managingConnections, setManagingConnections] = useState(false);
+  const cards = useConnections((finished) => setToast(finishedMessage(finished)));
+  const startSync = useStartSync();
 
   function uploadFile(file: File) {
     setToast(null);
@@ -139,6 +147,26 @@ export function AppPage() {
             fileName={uploadingName}
           />
         )}
+        {cards.enabled && (
+          <Button variant="outline" type="button" onClick={() => setManagingConnections(true)}>
+            카드 연결
+          </Button>
+        )}
+        {cards.connected && (
+          <Button
+            variant="outline"
+            type="button"
+            loading={cards.busy || startSync.isPending}
+            onClick={() => {
+              setToast(null);
+              startSync.mutate(undefined, {
+                onError: (err) => setToast({ tone: "negative", text: connectionRequestError(err) }),
+              });
+            }}
+          >
+            {cards.busy ? "가져오는 중…" : "지금 가져오기"}
+          </Button>
+        )}
         <UploadTarget onFile={uploadFile} uploading={upload.isPending} />
       </div>
       <FilterBar
@@ -168,6 +196,11 @@ export function AppPage() {
       <div className="max-w-4xl mx-auto p-4 sm:p-8">
         <ManualEntryForm open={addingManual} onClose={() => setAddingManual(false)} />
         <CategoryManager open={managingCategories} onClose={() => setManagingCategories(false)} />
+        <ConnectionsDialog
+          open={managingConnections}
+          onClose={() => setManagingConnections(false)}
+          connections={cards.connections}
+        />
         {txnsQuery.isError && (
           <Alert className="mb-4">거래를 불러오는 중 오류가 발생했습니다.</Alert>
         )}

@@ -6,7 +6,7 @@ import openpyxl
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
-from app.transactions import routes
+from app.transactions import routes, service
 
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 _HEADERS = [
@@ -60,5 +60,5 @@ async def test_upload_classifies_each_merchant_once_and_concurrently(monkeypatch
         rows = (await ac.get("/transactions", headers=h)).json()
 
     assert sorted(calls) == sorted(set(merchants))
-    assert 1 < peak <= routes._CLASSIFY_CONCURRENCY
+    assert 1 < peak <= service._CLASSIFY_CONCURRENCY
     assert {r["category"] for r in rows} == {"shopping"}

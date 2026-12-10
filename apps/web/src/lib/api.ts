@@ -358,3 +358,41 @@ export async function createTransaction(input: ManualTransactionInput): Promise<
   const { data } = await api.post<TransactionRow>("/transactions", input);
   return data;
 }
+
+// --- 카드사 연결 (내역 자동 가져오기) ---
+
+/** none 연결 안 됨 / connecting 연결 중 / connected 연결됨 / syncing 가져오는 중 */
+export type ConnectionState = "none" | "connecting" | "connected" | "syncing";
+export type ConnectionRow = {
+  institution: string;
+  name: string;
+  state: ConnectionState;
+  last_synced_at: string | null;
+  last_inserted: number | null;
+  last_skipped: number | null;
+  /** 마지막 연결 시도·가져오기가 실패했을 때의 오류. */
+  error: { code: string; message: string } | null;
+};
+/** enabled=false면 서버에 조회 업체 키가 없다 — 연결 메뉴를 숨긴다. */
+export type ConnectionsResponse = { enabled: boolean; connections: ConnectionRow[] };
+
+export async function fetchConnections(): Promise<ConnectionsResponse> {
+  const { data } = await api.get<ConnectionsResponse>("/connections");
+  return data;
+}
+
+/** 연결을 시작만 한다(202). 결과는 fetchConnections로 상태를 다시 물어 확인한다. */
+export async function connectInstitution(
+  institution: string, loginId: string, password: string,
+): Promise<void> {
+  await api.post("/connections", { institution, login_id: loginId, password });
+}
+
+export async function disconnectInstitution(institution: string): Promise<void> {
+  await api.delete(`/connections/${institution}`);
+}
+
+export async function startSync(): Promise<{ started: string[] }> {
+  const { data } = await api.post<{ started: string[] }>("/connections/sync");
+  return data;
+}

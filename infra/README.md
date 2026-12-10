@@ -64,6 +64,7 @@ cd /opt/spendlens
 docker compose -f docker-compose.prod.yml exec api python -m app.ops.delete_user someone@example.com
 docker compose -f docker-compose.prod.yml exec api python -m app.ops.delete_user someone@example.com --yes
 ```
+카드사를 연결한 계정은 조회 업체(CODEF)에 등록된 카드사 로그인을 먼저 지운다. 업체가 거절하면 계정도 지우지 않으니 다시 실행한다. 업체 키가 없는 서버이거나 계속 거절될 때만 `--keep-provider-logins`를 붙인다(로그인이 업체에 남는다).
 
 ### Backup
 - **자동 백업**: `backup` 서비스가 기동 시 1회 + 이후 24시간마다 `pg_dump | gzip` → named volume `postgres_backups`(`/backups/spendlens-<UTC시각>.sql.gz`), 14일 지난 파일 자동 삭제. 배포 로그(Deploy API → SSH deploy 단계)에 최근 백업 3개가 찍힌다.

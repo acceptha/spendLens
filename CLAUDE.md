@@ -20,8 +20,8 @@
 
 | 유형 | 예시 | 소유 파일 |
 |---|---|---|
-| **도메인 모듈** | `auth/`, `transactions/`, `categories/`, `dashboard/`, `budgets/`, `reports/`, `insights/` | `routes.py` + `schemas.py` + 비즈니스 로직 (`service.py`, `deps.py`, `jwt.py` 등 필요시) |
-| **인프라 모듈** | `parsers/`, `categorization/`, `common/` | 라우트 없음. 공유 로직 + registry 패턴으로 등록 |
+| **도메인 모듈** | `auth/`, `transactions/`, `categories/`, `connections/`, `dashboard/`, `budgets/`, `reports/`, `insights/` | `routes.py` + `schemas.py` + 비즈니스 로직 (`service.py`, `deps.py`, `jwt.py` 등 필요시) |
+| **인프라 모듈** | `parsers/`, `providers/`, `categorization/`, `common/` | 라우트 없음. 공유 로직 + registry 패턴으로 등록 |
 | **피처 모듈** | `seed/`, `ops/` | 특정 기능 전용. `routes.py` + 데이터 생성기 |
 
 ### 실제 디렉토리 트리
@@ -45,6 +45,10 @@ apps/api/app/
 │   ├── service.py
 │   └── payment.py       # 결제수단 키 검증
 ├── categories/          # 도메인 (사용자가 추가한 카테고리)
+│   ├── routes.py
+│   ├── schemas.py
+│   └── service.py
+├── connections/         # 도메인 (카드사 연결·내역 가져오기 — 백그라운드 작업)
 │   ├── routes.py
 │   ├── schemas.py
 │   └── service.py
@@ -72,6 +76,9 @@ apps/api/app/
 │   ├── woori_card_usage.py
 │   ├── hana_bank.py
 │   └── xls.py
+├── providers/           # 인프라 (라우트 없음, 조회 업체 등록부는 __init__.py)
+│   ├── __init__.py
+│   └── codef.py
 ├── categorization/      # 인프라 (라우트 없음)
 │   ├── service.py
 │   ├── rulebook.py

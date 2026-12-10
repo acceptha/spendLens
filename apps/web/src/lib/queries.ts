@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useQuery,
   useMutation,
@@ -37,6 +37,11 @@ import {
   fetchMonthlyReport,
   putBudget,
   api,
+  fetchConnections,
+  connectInstitution,
+  disconnectInstitution,
+  startSync,
+  type ConnectionRow,
   type ManualTransactionInput,
   type TransactionRow,
 } from "./api";
@@ -75,6 +80,7 @@ export const qk = {
   insight: (month: string) => ["insight", month] as const,
   budget: (month: string) => ["budget", month] as const,
   report: (month: string | undefined) => ["report", month ?? "default"] as const,
+  connections: () => ["connections"] as const,
 };
 
 // --- 읽기 훅 ---
@@ -480,5 +486,69 @@ export function useGenerateInsight() {
       // 결산(report)은 저장된 인사이트를 함께 싣는다 → 다시 조회.
       qc.invalidateQueries({ queryKey: ["report"] });
     },
+  });
+}
+
+// --- 카드사 연결 ---
+
+const CONNECTION_POLL_MS = 2000;
+
+function isBusy(c: ConnectionRow): boolean {
+  return c.state === "connecting" || c.state === "syncing";
+}
+
+/** 카드사 연결 상태. 연결·가져오기는 서버가 백그라운드로 하므로, 진행 중인 카드사가 있는 동안
+ *  2초마다 다시 묻는다. 진행 중이던 카드사가 끝나면 거래 관련 캐시를 무효화하고
+ *  `onFinished`에 끝난 카드사들을 넘긴다(성공·실패는 각 행의 error로 구분). */
+export function useConnections(onFinished?: (finished: ConnectionRow[]) => void) {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: qk.connections(),
+    queryFn: fetchConnections,
+    refetchInterval: (q) => (q.state.data?.connections.some(isBusy) ? CONNECTION_POLL_MS : false),
+  });
+  const connections = useMemo(() => query.data?.connections ?? [], [query.data]);
+  const wasBusy = useRef<Set<string>>(new Set());
+  const onFinishedRef = useRef(onFinished);
+  onFinishedRef.current = onFinished;
+
+  useEffect(() => {
+    const finished = connections.filter((c) => !isBusy(c) && wasBusy.current.has(c.institution));
+    wasBusy.current = new Set(connections.filter(isBusy).map((c) => c.institution));
+    if (finished.length === 0) return;
+    invalidateTxnDerived(qc, { months: true });
+    onFinishedRef.current?.(finished);
+  }, [connections, qc]);
+
+  return {
+    enabled: query.data?.enabled ?? false,
+    connections,
+    connected: connections.some((c) => c.state === "connected" || c.state === "syncing"),
+    busy: connections.some(isBusy),
+  };
+}
+
+export function useConnectInstitution() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { institution: string; loginId: string; password: string }) =>
+      connectInstitution(v.institution, v.loginId, v.password),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.connections() }),
+  });
+}
+
+export function useDisconnectInstitution() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (institution: string) => disconnectInstitution(institution),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.connections() }),
+  });
+}
+
+export function useStartSync() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => startSync(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.connections() }),
   });
 }

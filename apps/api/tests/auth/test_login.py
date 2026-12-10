@@ -109,3 +109,23 @@ async def test_login_works_when_redis_is_down(seeded_user, monkeypatch):
     async with AsyncClient(transport=transport, base_url="https://test") as client:
         resp = await client.post("/auth/login", json={"email": email, "password": pwd})
     assert resp.status_code == 200
+
+
+async def test_login_with_unknown_email_still_verifies_a_hash(monkeypatch):
+    """없는 이메일도 해시 검증을 거친다 — 응답 시간으로 가입 여부가 드러나지 않게."""
+    from app.auth import routes
+    from app.main import app
+
+    checked: list[str] = []
+    real = routes.verify_password
+
+    def spy(hashed, plain):
+        checked.append(hashed)
+        return real(hashed, plain)
+
+    monkeypatch.setattr(routes, "verify_password", spy)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        r = await ac.post(
+            "/auth/login", json={"email": "nobody@example.com", "password": "hunter2"})
+    assert (r.status_code, r.json()["detail"]) == (401, "INVALID_CREDENTIALS")
+    assert checked == [routes._DUMMY_HASH]

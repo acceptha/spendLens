@@ -113,6 +113,17 @@
 - 사용자가 고치면 `payment_method_override`에 저장하고 읽는 쪽은 생성 컬럼 `effective_payment_method`만 본다. null로 되돌리면 자동값.
 - 하나은행 내역은 전부 계좌이체로 분류된다(통장 안의 카드대금 출금·현금 인출을 구분하지 않음). 신용/체크 구분은 없다.
 
+### 3.12 카드 내역 자동 가져오기 (선택 기능)
+- 거래내역 제목 줄의 **"카드 연결"**에서 카드사(삼성·우리·NH농협)를 고르고 카드사 홈페이지 아이디·비밀번호를 넣으면 연결된다. 연결되면 최근 90일 승인내역을 가져오고, 이후 **"지금 가져오기"**를 누르면 지난번 끝에서 30일을 겹쳐 새 내역만 더한다(그 사이 취소된 거래를 잡기 위해서다).
+- 서버에 조회 업체(CODEF) 키(`CODEF_CLIENT_ID`·`CODEF_CLIENT_SECRET`·`CODEF_PUBLIC_KEY`)가 없으면 버튼이 보이지 않는다(`settings.sync_enabled`).
+- 비밀번호는 저장하지 않는다 — CODEF 공개키로 암호화해 CODEF에만 보내고, `connections` 테이블에는 CODEF가 준 `connected_id`만 둔다(**마이그레이션 0019**).
+- 카드사 로그인·조회가 수십 초 걸려서 연결과 가져오기는 **백그라운드 작업**이다. 요청은 바로 202를 돌려주고, 화면이 `GET /connections`를 2초마다 다시 물어 상태(연결 중·가져오는 중)를 보여준다. 진행 표시는 Redis(`conn:busy:*`, TTL 10분)에 둔다.
+- 저장은 업로드와 같은 길을 탄다: 같은 자동 분류(내가 고친 분류 우선), 승인번호 기준 중복 제거, 결제수단은 엑셀로 올린 같은 카드와 같은 키(`card:samsung:1234`). source_type은 `<카드사>_card_codef`.
+- 취소: 카드사마다 알리는 방식이 달라(삼성은 음수 행, 우리·농협은 원거래에 표시) 모두 "원거래 + 음수 취소 행"으로 맞춘다. 먼저 가져온 거래가 나중에 취소되면 다음 가져오기에서 취소 행만 추가된다.
+- 같은 카드사의 엑셀로 이미 올린 거래는 날짜·금액·취소 여부가 같으면 건너뛴다(엑셀에 승인번호가 없는 카드사가 있어서).
+- 제한: 연결 시도 시간당 5회(비밀번호 오류로 카드사 계정이 잠기지 않게), 가져오기 시간당 10회.
+- 조회 업체는 갈아 끼울 수 있다 — `app/providers/`에 같은 함수 세 개를 가진 모듈을 추가한다.
+
 ### 3.7 게스트 데모
 - `/guest` — 로그인 없이 시드 사용자(김지철)의 한 달 거래로 분류·라벨을 미리 체험.
 
@@ -157,10 +168,14 @@
 | GET | `/budgets/status?month=YYYY-MM` | 월 예산 현황(예산·사용액·비율·월말 예상·상태) | ✓ |
 | PUT | `/budgets` | 예산 설정 `{category, amount}`(이번 달부터, null=해제, `_total`=총액) | ✓ |
 | GET | `/reports/monthly?month=YYYY-MM` | 월 결산(month 생략 시 기본 월). 요약·Top5·전월 대비 변화·예산 성적표·저장된 인사이트(없으면 null) | ✓ |
+| GET | `/connections` | 카드사 연결 상태 → `{enabled, connections:[{institution, name, state, last_synced_at, last_inserted, last_skipped, error}]}` (키 없는 서버는 `enabled:false`) | ✓ |
+| POST | `/connections` | 카드사 연결 시작 `{institution, login_id, password}` → 202 (백그라운드로 연결 후 첫 가져오기) | ✓ |
+| POST | `/connections/sync` | 연결된 카드사 내역 지금 가져오기 → 202 `{started}` | ✓ |
+| DELETE | `/connections/{institution}` | 연결 해제(CODEF 쪽 로그인도 삭제, 거래는 남김) | ✓ |
 | GET | `/insights?month=YYYY-MM` | 캐시된 월간 인사이트(없으면 null) | ✓ |
 | POST | `/insights/generate` | 인사이트 생성/재생성(`?force`, body `{month}`) | ✓ |
 
-주요 에러 코드: `INVALID_CREDENTIALS`, `WEAK_PASSWORD`, `EMAIL_ALREADY_EXISTS`, `TOO_MANY_REQUESTS`, `INVALID_FILE_TYPE`, `NOT_FOUND`, `INVALID_MONTH_FORMAT`, `INVALID_LAST_N`, `INVALID_CATEGORY`, `FUTURE_DATE`, `DUPLICATE_CATEGORY_NAME`(409), `CATEGORY_LIMIT_REACHED`, `BUDGET_EXCEEDED`(503), `INSIGHT_GENERATION_FAILED`(502).
+주요 에러 코드: `INVALID_CREDENTIALS`, `WEAK_PASSWORD`, `EMAIL_ALREADY_EXISTS`, `TOO_MANY_REQUESTS`, `INVALID_FILE_TYPE`, `NOT_FOUND`, `INVALID_MONTH_FORMAT`, `INVALID_LAST_N`, `INVALID_CATEGORY`, `FUTURE_DATE`, `DUPLICATE_CATEGORY_NAME`(409), `CATEGORY_LIMIT_REACHED`, `BUDGET_EXCEEDED`(503), `INSIGHT_GENERATION_FAILED`(502), `SYNC_DISABLED`(404), `UNSUPPORTED_INSTITUTION`, `CONNECTION_BUSY`(409), `NOT_CONNECTED`(404), `DISCONNECT_FAILED`(502).
 
 ---
 
@@ -205,7 +220,7 @@
 - **웹**: main 푸시 시 Vercel 자동 배포.
 - **API**: `main`에서 CI가 통과한 뒤에만 GitHub Actions(`Deploy API`)가 배포한다 → GHCR 이미지 빌드(커밋 SHA 태그) → Lightsail에서 `migrate` 서비스로 `alembic upgrade head` → 새 컨테이너 기동 → 헬스 확인, 실패 시 자동 롤백.
 - **CI**: 모든 push/PR에서 web(lint+build+test) + api(ruff+mypy+pytest) 실행.
-- **환경변수(API)**: `DATABASE_URL`, `JWT_SECRET`, `WEB_ORIGIN`, `REDIS_URL`, `ADMIN_EMAIL`/`ADMIN_PASSWORD_HASH`, **`ANTHROPIC_API_KEY`**, `ANTHROPIC_MONTHLY_BUDGET_USD`, `SIGNUP_ENABLED`(공개 가입 차단), `BACKUP_S3_URI`(백업 오프사이트 업로드). 운영은 Lightsail `/opt/spendlens/.env`.
+- **환경변수(API)**: `DATABASE_URL`, `JWT_SECRET`, `WEB_ORIGIN`, `REDIS_URL`, `ADMIN_EMAIL`/`ADMIN_PASSWORD_HASH`, **`ANTHROPIC_API_KEY`**, `ANTHROPIC_MONTHLY_BUDGET_USD`, `SIGNUP_ENABLED`(공개 가입 차단), `CODEF_CLIENT_ID`·`CODEF_CLIENT_SECRET`·`CODEF_PUBLIC_KEY`·`CODEF_API_BASE`(카드 내역 자동 가져오기 — 없으면 기능 꺼짐), `BACKUP_S3_URI`(백업 오프사이트 업로드). 운영은 Lightsail `/opt/spendlens/.env`.
 
 ---
 
@@ -215,5 +230,6 @@
 - **모든 "지출" 집계는 소비 기준** — `transfer`(이체)·`savings`(저축)를 일관되게 제외한다(`NON_SPENDING_CATEGORIES`): 지출 총액/전월/건수(summary), 카테고리 도넛(by_category), 현금흐름 지출(cashflow expense), Top 가맹점(top_merchants), 고정비/변동비(by_cost_type). effective_category 기준이라 이체를 실제 지출 카테고리로 재분류하면 자동 포함. (이체는 저축성·지출성이 섞여 라벨 없이는 성격 불명, 저축은 비소비.)
 - 웹 번들: 라우트 코드 스플리팅 적용 — 초기 번들 gzip ~83KB, 대시보드의 Tremor+recharts(gzip ~231KB)는 `/dashboard` 방문 시 지연 로딩. (대시보드 청크 자체는 여전히 큼 — 추가로 recharts/tremor 분리 여지 있음.)
 - 우리카드: 같은 기간을 이용대금명세서와 이용내역 두 형식으로 모두 올리면 중복 집계된다(승인번호가 없어 대조 불가).
+- 카드 내역 자동 가져오기: 버튼을 눌러야 가져온다(정해진 시각에 자동 실행 없음). 은행 통장·인증서 로그인 미지원. 먼저 가져온 뒤 같은 기간의 엑셀을 올리면 중복된다(반대 순서는 걸러짐). 날짜·금액이 같은 서로 다른 거래가 엑셀과 가져온 내역에 엇갈려 있으면 하나가 빠질 수 있다. 계정을 지울 때(`ops/delete_user`)는 CODEF에 등록된 로그인을 먼저 지우고, 못 지우면 계정도 지우지 않는다(`--keep-provider-logins`로 건너뛸 수 있다). 가져온 지 30일이 넘은 거래가 취소되면(우리·NH농협카드) 취소가 반영되지 않는다. 가져온 거래를 지워도 30일 안의 것은 다음 가져오기에서 다시 들어온다. CODEF가 주는 가맹점 업종은 `raw_row`에 저장만 하고 분류에는 아직 쓰지 않는다.
 - 추가 카테고리: 색을 직접 고를 수 없다. 고정비/변동비는 카테고리 단위로만 정한다(거래별 지정 없음).
 - 미구현(carry-over): 추가 카드사 파서(현대/신한/국민 등), 비밀번호 재설정/이메일 인증(SMTP), 모바일 푸시. 상세 `docs/retros/w3.md`.

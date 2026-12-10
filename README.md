@@ -54,8 +54,24 @@ scripts/        — 운영 도우미 스크립트
 docs/           — 설계/계획/회고 문서
 ```
 
+## 카드 내역 자동 가져오기 (선택)
+
+엑셀을 올리는 대신 카드사를 연결해 승인내역을 받아 올 수 있다. 조회 업체 [CODEF](https://codef.io)가 카드사에 대신 로그인해 내역을 가져다주는 방식이고, **키가 없으면 이 기능은 화면에서 숨겨진다**(엑셀 업로드는 그대로).
+
+- 지원: 삼성카드 · 우리카드 · NH농협카드 (카드사 홈페이지 아이디·비밀번호 로그인)
+- 설정: codef.io에 가입해 키를 발급받고 API 환경변수에 넣는다.
+  ```
+  CODEF_CLIENT_ID=...
+  CODEF_CLIENT_SECRET=...
+  CODEF_PUBLIC_KEY=...                 # 키 관리 화면의 publicKey 한 줄
+  # CODEF_API_BASE=https://api.codef.io   # 정식 키일 때. 기본값은 데모(https://development.codef.io)
+  ```
+  데모 키는 실제 카드사에 접속하지만 하루 호출 수 제한이 있다(개인이 하루 몇 번 가져오는 데는 충분). 샌드박스 키는 가짜 고정 응답만 준다.
+- 카드사 비밀번호는 이 서버에 저장하지 않는다. CODEF 공개키로 암호화해 CODEF에만 보내고, DB에는 CODEF가 돌려준 `connectedId`만 둔다. 다만 로그인 정보를 제3자(CODEF)에 맡기는 방식이라는 점은 알고 쓴다.
+- 연결하면 최근 90일을 가져오고, 이후 "지금 가져오기"를 누를 때마다 지난번 끝에서 30일을 겹쳐 새 내역만 더한다(그 사이 취소된 거래를 잡기 위해서다). 같은 카드사의 엑셀로 이미 올린 거래(날짜·금액이 같은 건)는 건너뛴다. **반대 순서(먼저 가져온 뒤 같은 기간 엑셀을 올림)는 걸러지지 않아 중복된다.**
+
 ## Deployment
-- W1 infra setup: [`W1-DEPLOYMENT-SETUP.md`](W1-DEPLOYMENT-SETUP.md)
+- W1 infra setup: [`infra/W1-DEPLOYMENT-SETUP.md`](infra/W1-DEPLOYMENT-SETUP.md)
 - W2 운영 배포 메모 (Redis + Anthropic ENV): [`infra/W2-DEPLOYMENT-NOTES.md`](infra/W2-DEPLOYMENT-NOTES.md)
 - W3 인프라 변경 없음 (마이그레이션 0003은 자동 적용, `@tremor/react`는 frontend만)
 - Lightsail step-by-step (AL2023): [`infra/lightsail-al2023-setup.md`](infra/lightsail-al2023-setup.md)

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -39,6 +40,10 @@ _SIGNUP_MAX_GLOBAL = 100  # IP 위조로 IP별 한도를 피해도 전체 가입
 # 방금(이 시간 안에) 회전된 refresh 토큰이 다시 오는 것은 탭 두 개가 동시에 refresh한
 # 정상 경합으로 본다. 그보다 오래된 폐기 토큰의 재사용은 탈취로 보고 전 세션을 끊는다.
 _REUSE_GRACE = timedelta(seconds=30)
+
+# 없는 이메일로 로그인해도 해시 검증을 한 번 한다 — 검증을 건너뛰면 응답이 눈에 띄게 빨라
+# 응답 시간만으로 가입된 이메일을 가려낼 수 있다.
+_DUMMY_HASH = hash_password("spendlens-no-such-user")
 
 
 def _client_ip(request: Request) -> str:
@@ -85,7 +90,11 @@ async def login(req: LoginRequest, request: Request, response: Response) -> Logi
         row = await conn.fetchrow(
             "SELECT id, password_hash FROM users WHERE email = $1", req.email
         )
-        if row is None or not verify_password(row["password_hash"], req.password):
+        # argon2 검증은 수십 ms짜리 CPU 작업 — 이벤트 루프를 막지 않게 스레드에서 돌린다.
+        matches = await asyncio.to_thread(
+            verify_password, row["password_hash"] if row else _DUMMY_HASH, req.password
+        )
+        if row is None or not matches:
             await rate_limit.record_failure("login", ip, window_seconds=_HOUR)
             await rate_limit.record_failure("login-email", email_key, window_seconds=_HOUR)
             raise HTTPException(status_code=401, detail="INVALID_CREDENTIALS")
@@ -194,7 +203,7 @@ async def signup(
     except PasswordPolicyError as exc:
         raise HTTPException(status_code=400, detail="WEAK_PASSWORD") from exc
 
-    pwd_hash = hash_password(req.password)
+    pwd_hash = await asyncio.to_thread(hash_password, req.password)
 
     async with acquire() as conn, conn.transaction():
         try:
