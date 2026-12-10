@@ -25,3 +25,12 @@ async def test_acquire_redis_raises_when_pool_not_initialized():
     finally:
         # restore for subsequent tests
         await init_redis()
+
+
+async def test_redis_calls_time_out_instead_of_waiting_forever():
+    """타임아웃이 없으면 응답 없는 Redis에 로그인·/healthz가 함께 묶인다(fail-open도 못 한다)."""
+    await init_redis()
+    async with acquire_redis() as r:
+        kwargs = r.connection_pool.connection_kwargs
+    assert 0 < kwargs["socket_connect_timeout"] <= 5
+    assert 0 < kwargs["socket_timeout"] <= 5
