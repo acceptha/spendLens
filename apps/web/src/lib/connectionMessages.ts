@@ -29,6 +29,33 @@ export function syncedAtText(iso: string): string {
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${hh}:${mm}`;
 }
 
+/** 연결이 끝나는 시각 — "오늘 20:30" 또는 날짜가 넘어가면 "12월 9일 02:30". */
+export function expiresAtText(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  const sameDay = d.getFullYear() === now.getFullYear()
+    && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  if (!sameDay) return syncedAtText(iso);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `오늘 ${hh}:${mm}`;
+}
+
+/** 카드사는 로그인 정보를 여러 번(보통 5번) 틀리면 계정을 잠근다. 이 서비스로 시도한 것만 센다. */
+export const LOGIN_FAILURES_BEFORE_LOCK = 5;
+
+/** 카드사가 로그인 정보를 거절한 횟수 안내. 한 번도 없으면 null. */
+export function loginFailureText(failures: number): string | null {
+  if (failures <= 0) return null;
+  const base = `이 카드사가 로그인 정보를 연속 ${failures}번 거절했습니다. `
+    + `카드사는 보통 ${LOGIN_FAILURES_BEFORE_LOCK}번 틀리면 계정을 잠급니다.`;
+  return failures >= 3
+    ? `${base} 다시 시도하기 전에 카드사 홈페이지에서 직접 로그인해 확인해 주세요.`
+    : base;
+}
+
+/** 가져오기를 눌렀는데 시작된 카드사가 없을 때 — 연결 유지 시간이 지난 것이다. */
+export const NOTHING_TO_SYNC_TEXT = "카드 연결 시간이 끝났습니다. 카드 연결에서 다시 연결해 주세요.";
+
 /** 끝난 작업들을 알림 한 줄로. 실패가 하나라도 있으면 실패를 알린다. */
 export function finishedMessage(finished: ConnectionRow[]): { tone: "positive" | "negative"; text: string } {
   const failed = finished.filter((c) => c.error);

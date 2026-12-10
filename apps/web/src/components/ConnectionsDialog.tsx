@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { ConnectionRow } from "../lib/api";
-import { connectionErrorText, connectionRequestError, syncedAtText } from "../lib/connectionMessages";
+import {
+  connectionErrorText, connectionRequestError, expiresAtText, loginFailureText, syncedAtText,
+} from "../lib/connectionMessages";
 import { useConnectInstitution, useDisconnectInstitution } from "../lib/queries";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
@@ -11,8 +13,9 @@ function statusText(c: ConnectionRow): string {
   if (c.state === "connecting") return "연결하는 중… (카드사 확인에 30초쯤 걸립니다)";
   if (c.state === "syncing") return "내역을 가져오는 중…";
   if (c.state === "none") return "연결 안 됨";
-  if (!c.last_synced_at) return "연결됨";
-  return `연결됨 · ${syncedAtText(c.last_synced_at)}에 가져옴 (새 거래 ${c.last_inserted ?? 0}건)`;
+  const until = c.expires_at ? ` · ${expiresAtText(c.expires_at)}까지 유지` : "";
+  if (!c.last_synced_at) return `연결됨${until}`;
+  return `연결됨 · ${syncedAtText(c.last_synced_at)}에 가져옴 (새 거래 ${c.last_inserted ?? 0}건)${until}`;
 }
 
 /** 카드사 연결 관리. 연결하면 서버가 백그라운드로 로그인을 확인하고 최근 내역을 가져온다 —
@@ -62,12 +65,15 @@ export function ConnectionsDialog({ open, onClose, connections }: {
   return (
     <Dialog open={open} title="카드 연결" onClose={close} className="max-w-lg">
       <p className="mb-4 text-sm text-label-alt">
-        카드사를 연결하면 승인내역을 자동으로 가져옵니다. 처음에는 최근 90일 치를 가져오고,
-        그 뒤로는 "지금 가져오기"를 누를 때마다 새 내역만 더합니다.
+        카드사를 연결하면 승인내역을 가져옵니다. 처음에는 최근 90일 치를 가져오고,
+        그 뒤로는 "지금 가져오기"를 누를 때마다 새 내역만 더합니다. 연결은 6시간 동안
+        유지되고, 그 뒤에는 조회 업체에 등록된 로그인 정보가 지워져 다시 연결해야 합니다.
+        이미 가져온 거래는 그대로 남습니다.
       </p>
       <ul aria-label="카드사 목록" className="divide-y divide-line">
         {connections.map((c) => {
           const busy = c.state === "connecting" || c.state === "syncing";
+          const failures = c.state === "none" ? loginFailureText(c.login_failures) : null;
           return (
             <li key={c.institution} className="py-3">
               <div className="flex items-center justify-between gap-3">
@@ -99,6 +105,11 @@ export function ConnectionsDialog({ open, onClose, connections }: {
               {c.error && !busy && (
                 <ErrorText>{connectionErrorText(c.error)}</ErrorText>
               )}
+              {failures && (
+                <p role="status" className="mt-1 text-sm text-cautionary">
+                  <span className="font-medium">주의</span> · {failures}
+                </p>
+              )}
               {c.state === "none" && editing === c.institution && (
                 <form
                   className="mt-3 space-y-2"
@@ -127,7 +138,7 @@ export function ConnectionsDialog({ open, onClose, connections }: {
                   <p className="text-xs text-label-alt">
                     {c.name} 홈페이지에 로그인할 때 쓰는 아이디와 비밀번호입니다(결제 비밀번호 아님).
                     비밀번호는 이 서비스에 저장하지 않고, 암호화해서 조회 업체(CODEF)에만 전달합니다.
-                    여러 번 틀리면 카드사 계정이 잠길 수 있습니다.
+                    조회 업체에서도 6시간 뒤 지워집니다. 여러 번 틀리면 카드사 계정이 잠길 수 있습니다.
                   </p>
                   <div className="flex justify-end gap-2">
                     <Button variant="text" type="button" onClick={reset}>취소</Button>

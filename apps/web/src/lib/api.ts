@@ -370,6 +370,10 @@ export type ConnectionRow = {
   last_synced_at: string | null;
   last_inserted: number | null;
   last_skipped: number | null;
+  /** 연결이 끝나는 시각(연결됨일 때만). 연결은 6시간만 유지되고, 지나면 다시 연결해야 한다. */
+  expires_at: string | null;
+  /** 카드사가 아이디·비밀번호를 거절한 연결 시도 수(연속). 연결에 성공하면 0. */
+  login_failures: number;
   /** 마지막 연결 시도·가져오기가 실패했을 때의 오류. */
   error: { code: string; message: string } | null;
 };
