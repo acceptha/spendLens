@@ -68,10 +68,10 @@ docs/           — 설계/계획/회고 문서
   ```
   데모 키는 실제 카드사에 접속하지만 하루 호출 수 제한이 있다(개인이 하루 몇 번 가져오는 데는 충분). 샌드박스 키는 가짜 고정 응답만 준다.
 - 카드사 비밀번호는 이 서버에 저장하지 않는다. CODEF 공개키로 암호화해 CODEF에만 보내고, DB에는 CODEF가 돌려준 `connectedId`만 둔다. 다만 로그인 정보를 제3자(CODEF)에 맡기는 방식이라는 점은 알고 쓴다.
-- 연결하면 최근 90일을 가져오고, 이후 "지금 가져오기"를 누를 때마다 지난번 끝에서 7일을 겹쳐 새 내역만 더한다. 같은 카드사의 엑셀로 이미 올린 거래(날짜·금액이 같은 건)는 건너뛴다. **반대 순서(먼저 가져온 뒤 같은 기간 엑셀을 올림)는 걸러지지 않아 중복된다.**
+- 연결하면 최근 90일을 가져오고, 이후 "지금 가져오기"를 누를 때마다 지난번 끝에서 30일을 겹쳐 새 내역만 더한다(그 사이 취소된 거래를 잡기 위해서다). 같은 카드사의 엑셀로 이미 올린 거래(날짜·금액이 같은 건)는 건너뛴다. **반대 순서(먼저 가져온 뒤 같은 기간 엑셀을 올림)는 걸러지지 않아 중복된다.**
 
 ## Deployment
-- W1 infra setup: [`W1-DEPLOYMENT-SETUP.md`](W1-DEPLOYMENT-SETUP.md)
+- W1 infra setup: [`infra/W1-DEPLOYMENT-SETUP.md`](infra/W1-DEPLOYMENT-SETUP.md)
 - W2 운영 배포 메모 (Redis + Anthropic ENV): [`infra/W2-DEPLOYMENT-NOTES.md`](infra/W2-DEPLOYMENT-NOTES.md)
 - W3 인프라 변경 없음 (마이그레이션 0003은 자동 적용, `@tremor/react`는 frontend만)
 - Lightsail step-by-step (AL2023): [`infra/lightsail-al2023-setup.md`](infra/lightsail-al2023-setup.md)
